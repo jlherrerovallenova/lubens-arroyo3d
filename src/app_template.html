@@ -867,91 +867,39 @@ function init3D(){
     return grp;
   })();
   scene.add(SITE);
-  // ---- façade skin textured with the project elevations (A1–A4) ----
   const loader=new THREE.TextureLoader();
-  const facTex={}; for(const k of ['A1','A2','A3','A4']){ const t=loader.load(D.elev[k].img); t.anisotropy=4; facTex[k]=new THREE.MeshStandardMaterial({map:t,emissive:0xffffff,emissiveMap:t,emissiveIntensity:.38,roughness:.85,side:THREE.DoubleSide}); }
-  const gc=document.createElement('canvas'); gc.width=512; gc.height=256; const gx=gc.getContext('2d');
-  gx.fillStyle='#D9DAD6'; gx.fillRect(0,0,512,256); gx.strokeStyle='rgba(120,125,125,.35)'; for(let y=0;y<256;y+=6){ gx.beginPath(); gx.moveTo(0,y); gx.lineTo(512,y); gx.stroke(); }
-  for(const x0 of [70,300]){ gx.fillStyle='#2A3134'; gx.fillRect(x0,60,150,130); gx.fillStyle='#8FA6AE'; gx.fillRect(x0+8,68,64,114); gx.fillRect(x0+78,68,64,114); gx.fillStyle='#F4F4F2'; gx.fillRect(x0-6,190,162,10); }
-  const gt=new THREE.CanvasTexture(gc); gt.wrapS=gt.wrapT=THREE.RepeatWrapping;
-  const genMat=new THREE.MeshStandardMaterial({map:gt,emissive:0xffffff,emissiveMap:gt,emissiveIntensity:.3,roughness:.9,side:THREE.DoubleSide});
-  const inPoly=(x,y,r)=>{ let c=false; for(let i=0,j=r.length-1;i<r.length;j=i++){ const [xi,yi]=r[i],[xj,yj]=r[j]; if(((yi>y)!==(yj>y)) && (x<(xj-xi)*(y-yi)/(yj-yi)+xi)) c=!c; } return c; };
-  function classify(nx,ny,mx,my){
-    if(ny<-0.7 && my<12) return 'A2';
-    if(ny>0.7 && my>72) return 'A1';
-    if(nx>0.7 && mx>55) return 'A3';
-    if(nx<-0.7 && (mx<10 || (mx>40 && mx<52 && my>18 && my<67))) return 'A4';
-    return 'gen';
-  }
-  function skinFloor(rings,h0,h1){
-    const buf={}; const push=(k,pos,uv)=>{ (buf[k]=buf[k]||{p:[],u:[]}); buf[k].p.push(...pos); buf[k].u.push(...uv); };
-    for(const r of rings){
-      for(let i=0;i<r.length;i++){
-        const a=r[i], b=r[(i+1)%r.length]; const dx=b[0]-a[0], dy=b[1]-a[1], len=Math.hypot(dx,dy); if(len<0.05) continue;
-        let nx=dy/len, ny=-dx/len; const mx=(a[0]+b[0])/2, my=(a[1]+b[1])/2;
-        if(inPoly(mx+nx*0.2,my+ny*0.2,r)){ nx=-nx; ny=-ny; }
-        const k=classify(nx,ny,mx,my);
-        const parts=[[a,b]];
-        if(k!=='gen'){
-          const m=D.elevmap[k]; const ax=m.axis==='x'?0:1; const toPx=v=>m.px0+(v-m.a0)/(m.a1-m.a0)*(m.px1-m.px0);
-          for(const sg of m.segs){ if(sg[0]<-1e8) continue; const split=m.a0+(sg[0]-m.px0)/(m.px1-m.px0)*(m.a1-m.a0); const [p0,p1]=parts.pop(); const t=(split-p0[ax])/(p1[ax]-p0[ax]); if(t>0.001&&t<0.999){ const mid=[p0[0]+(p1[0]-p0[0])*t,p0[1]+(p1[1]-p0[1])*t]; parts.push([p0,mid],[mid,p1]); } else parts.push([p0,p1]); }
-          const e=D.elev[k], ppm=e.pitch/H;
-          for(const [p0,p1] of parts){
-            const u0=toPx(p0[ax]), u1=toPx(p1[ax]); const cm=(u0+u1)/2; const yb=(m.segs.find(sg=>cm>=sg[0]&&cm<sg[1])||m.segs[0])[2];
-            const v=hh=>1-(yb-(hh-H)*ppm)/e.h;
-            push(k,[p0[0],h0,p0[1], p1[0],h0,p1[1], p1[0],h1,p1[1], p0[0],h0,p0[1], p1[0],h1,p1[1], p0[0],h1,p0[1]],
-                   [u0/e.w,v(h0), u1/e.w,v(h0), u1/e.w,v(h1), u0/e.w,v(h0), u1/e.w,v(h1), u0/e.w,v(h1)]);
-          }
-        } else {
-          const s0=0, s1=len/7.2, v0=h0/H, v1=h1/H;
-          push('gen',[a[0],h0,a[1], b[0],h0,b[1], b[0],h1,b[1], a[0],h0,a[1], b[0],h1,b[1], a[0],h1,a[1]],[s0,v0,s1,v0,s1,v1,s0,v0,s1,v1,s0,v1]);
-        }
-      }
-    }
+  // ---- building: geometry exported from "Modelo 3D edificio.skp" (SketchUp), stored in D.skp as int16 centimetres, Y up ----
+  const SKP_BY=Object.fromEntries(D.skp.parts.map(p=>[p.name,p]));
+  const b64i16=s=>{ const bin=atob(s), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return new Int16Array(u.buffer); };
+  const skpMatCache={};
+  const skpMat=mt=>{ if(skpMatCache[mt.name]) return skpMatCache[mt.name]; const [r,g,b]=mt.color; const glass=/Vidrio|Barandilla/.test(mt.name);
+    return skpMatCache[mt.name]=new THREE.MeshStandardMaterial({color:new THREE.Color(r/255,g/255,b/255),roughness:glass?.15:.85,metalness:glass?.2:0,transparent:glass,opacity:glass?.55:1,depthWrite:!glass,side:THREE.DoubleSide}); };
+  // meshes of the named SKP parts; positions are made relative to yBase (metres) so the group can sit at its own level
+  function skpGroup(names,yBase){
     const g=new THREE.Group();
-    for(const [k,b] of Object.entries(buf)){ const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(b.p,3)); geo.setAttribute('uv',new THREE.Float32BufferAttribute(b.u,2)); geo.computeVertexNormals(); const m=new THREE.Mesh(geo,k==='gen'?genMat:facTex[k]); m.castShadow=true; m.receiveShadow=true; g.add(m); }
+    for(const n of names){ const p=SKP_BY[n]; if(!p) continue;
+      for(const mt of p.mats){ const q=b64i16(mt.pos), pos=new Float32Array(q.length);
+        for(let i=0;i<q.length;i+=3){ pos[i]=q[i]/100; pos[i+1]=q[i+1]/100-yBase; pos[i+2]=q[i+2]/100; }
+        const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(pos,3)); geo.computeVertexNormals();
+        const m=new THREE.Mesh(geo,skpMat(mt)); m.castShadow=true; m.receiveShadow=true; g.add(m); } }
     return g;
   }
   const ringShape = rs => rs.map(r=>({o:r.map(([x,y])=>[x*100,y*100]),h:[]}));
   const floors=[], unitMeshes=[];
   for(const f of FLOORS3D){
     const g=new THREE.Group(), y0=f*H;
-    g.add(extrude(f===0?D.g3.envP:D.g3.envT,0.3,slabMat,y0));
-    g.add(skinFloor(f===0?D.g3.skinP:D.g3.skinT, y0+(f===0?0:0.0), y0+H));
-    if(f>0){ g.add(extrude(D.g3.commT,H-0.3,coreMat,y0+0.3)); const w=extrude(D.g3.wallsT,H-0.3,wallMat,y0+0.3); w.visible=false; w.userData.walls=true; g.add(w); }
+    // floor 0 = ground floor (zócalo and pilotis); floors 1-5 = the Planta_n instances of the SKP
+    const base = f===0 ? 0 : SKP_BY['Planta_'+f].y0;
+    const body = skpGroup(f===0 ? ['PB_Zocalo_Retranqueado','PB_Pilares'] : ['Planta_'+f], base);
+    body.position.y = base; body.userData.body = true; g.add(body);
     for(const u of UNITS.filter(u=>u.floor===f)){
       const m=extrude(ringShape(D.g3.ovT[u.k]),H-0.6,new THREE.MeshBasicMaterial({color:0x22A85E,transparent:true,opacity:.42,depthWrite:false}),y0+0.35);
       m.castShadow=false; m.receiveShadow=false; m.renderOrder=2; m.userData.id=u.id; unitMeshes.push(m); g.add(m);
     }
     scene.add(g); floors.push(g);
   }
-  // ================= Roof as drawn in the elevations and sections: 35° mansard slopes (zinc, standing seam) up to a flat roof with chimneys and lift overruns =================
-  const roof=new THREE.Group(); {
-    const R=D.roof, y0=6*H+.25;
-    const seamT=(()=>{const c=document.createElement('canvas');c.width=256;c.height=256;const g=c.getContext('2d');g.fillStyle='#5A6064';g.fillRect(0,0,256,256);
-      for(let i=0;i<9000;i++){const v=Math.random()*40;g.fillStyle=`rgba(${v},${v},${v},.08)`;g.fillRect(Math.random()*256,Math.random()*256,2,2);}
-      for(let x=0;x<256;x+=28){g.fillStyle='rgba(225,230,232,.35)';g.fillRect(x,0,3,256);g.fillStyle='rgba(20,22,24,.45)';g.fillRect(x+3,0,2,256);}
-      const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;return t;})();
-    const seamM=new THREE.MeshStandardMaterial({map:seamT,roughness:.45,metalness:.45,side:THREE.DoubleSide});
-    const P=[],U=[];
-    for(const f of R.faces){ const c2=f.map(p=>new THREE.Vector2(p[0],p[1])); const tri=THREE.ShapeUtils.triangulateShape(c2,[]);
-      for(const t of tri) for(const i of t){const p=f[i]; P.push(p[0],y0+p[2],p[1]); U.push(p[3]/2.3,p[4]/2.3);} }
-    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2)); g.computeVertexNormals();
-    const slopes=new THREE.Mesh(g,seamM); slopes.castShadow=slopes.receiveShadow=true; roof.add(slopes);
-    // eave slab closing the top of the façades
-    roof.add(extrude(ringShape(D.g3.skinT),.25,slabMat,6*H));
-    // flat roof: light gravel finish
-    const grav=(()=>{const c=document.createElement('canvas');c.width=256;c.height=256;const g=c.getContext('2d');g.fillStyle='#A9A7A1';g.fillRect(0,0,256,256);for(let i=0;i<16000;i++){const v=110+Math.random()*90;g.fillStyle=`rgba(${v},${v-4},${v-10},.55)`;g.fillRect(Math.random()*256,Math.random()*256,2,2);}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(.25,.25);return t;})();
-    const topM=new THREE.MeshStandardMaterial({map:grav,roughness:1});
-    for(const tp of R.top){ const s=new THREE.Shape(tp.o.map(([x,y])=>new THREE.Vector2(x,-y))); tp.h.forEach(h=>s.holes.push(new THREE.Path(h.map(([x,y])=>new THREE.Vector2(x,-y)))));
-      const tg=new THREE.ShapeGeometry(s); tg.rotateX(-Math.PI/2); const m=new THREE.Mesh(tg,topM); m.position.y=y0+R.h; m.receiveShadow=true; roof.add(m); }
-    // chimneys (rendered stacks with dark vent caps) and lift/stair overruns
-    const whiteM=new THREE.MeshStandardMaterial({color:0xF1F0EC,roughness:.85}), capM=new THREE.MeshStandardMaterial({color:0x3A3F42,roughness:.5,metalness:.4});
-    for(const [x,y,h] of R.ch){ const s=new THREE.Mesh(new THREE.BoxGeometry(.6,h+.3,.6),whiteM); s.position.set(x,y0+R.h+(h+.3)/2-.15,y); s.castShadow=true; roof.add(s);
-      const c=new THREE.Mesh(new THREE.BoxGeometry(.75,.22,.75),capM); c.position.set(x,y0+R.h+h+.26,y); c.castShadow=true; roof.add(c); }
-    for(const o of R.over){ const s=new THREE.Shape(o.map(([x,y])=>new THREE.Vector2(x,-y))); const og=new THREE.ExtrudeGeometry(s,{depth:1.5,bevelEnabled:false}); og.rotateX(-Math.PI/2);
-      const m=new THREE.Mesh(og,whiteM); m.position.y=y0+R.h; m.castShadow=m.receiveShadow=true; roof.add(m); }
-  }
+  // ================= Roof from the SKP: sloped zinc faldones (35°), flat roof slab, chimneys and eave slab =================
+  const roof=skpGroup(['Forjado_BajoCubierta_Alero','Cubierta_Faldones_35deg','Cubierta_Meseta_Superior','Chimeneas_Cubierta'],0);
   scene.add(roof);
   // furnished commercial plans laid on each floor (shown when the floor is cut open)
   const ptex = {};
@@ -983,7 +931,7 @@ function unitCenter(u){ if(u.__c) return u.__c; const [x0,y0,x1,y1]=bboxOf(u); u
 function update3D(){
   if(!three) return;
   const cut = level || 6;
-  three.floors.forEach((g,i)=>{ g.visible = i<=cut; g.children.forEach(c=>{ if(c.userData.walls){ c.visible=(i===cut && cut<6); c.scale.y=0.32; } if(c.userData.plan) c.visible=(i===cut && cut<6); }); });
+  three.floors.forEach((g,i)=>{ g.visible = i<=cut; g.children.forEach(c=>{ if(c.userData.body) c.scale.y=(i===cut && cut<6)?0.32:1; if(c.userData.plan) c.visible=(i===cut && cut<6); }); });
   three.roof.visible = cut===6;
   for(const m of three.unitMeshes){
     const u=byId[m.userData.id], sel=u.id===selId, fr=isFree(u), dim=filtersOn()&&!passes(u), isCut=(u.floor===cut && cut<6);
