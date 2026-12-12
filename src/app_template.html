@@ -221,7 +221,7 @@ section.block h3{font-family:var(--display);font-stretch:112%;font-size:15px;fon
     <canvas id="gl" aria-label="Maqueta 3D del edificio"></canvas>
     <div class="flatview" id="flat" hidden><svg id="flatSvg" role="img" aria-label="Plano"></svg><div class="fzoom" id="fzoom" aria-label="Zoom del plano"><button type="button" data-z="out" title="Alejar">−</button><button type="button" data-z="reset" title="Ajustar">100%</button><button type="button" data-z="in" title="Acercar">+</button></div></div>
     <div class="scrim"></div>
-    <div class="brand"><h1>LUBENS</h1><div class="sub">Portales 9 a 16</div><p>A la venta: portales 9 a 12 · 70 viviendas disponibles · Valladolid</p></div>
+    <div class="brand"><h1>LUBENS</h1><div class="sub">Portales 9 a 16</div><p id="brandSub">A la venta: portales 9 a 12 · 70 viviendas disponibles · Valladolid</p></div>
     <button class="tally" id="tally" title="Ver solo las libres"><span class="dot"></span><b id="tallyN">140</b><span>libres de 140</span></button>
     <div class="legend"><span><i style="background:#0066FF"></i>2 dorm</span><span><i style="background:#059669"></i>3 dorm</span><span><i style="background:#ECEBE6"></i>No disponible / reservada</span><span><i style="background:#E8962E"></i>Seleccionada</span></div>
     <div class="tools">
@@ -262,6 +262,9 @@ section.block h3{font-family:var(--display);font-stretch:112%;font-size:15px;fon
 <script>
 (() => {
 const D = JSON.parse(document.getElementById('data').textContent);
+D.geo = D.geo || { tipo: { walls: '', carp: '', fur: '' } };
+D.plans = D.plans || {};
+D.elev = D.elev || {};
 const FLOORS = [1,2,3,4,5], FLOORS3D = [0,1,2,3,4,5];
 const FNAME = {0:'Baja',1:'1ª',2:'2ª',3:'3ª',4:'4ª',5:'5ª'};
 const STATES = ['disponible','reservada','vendida','bloqueada','no disponible'];
@@ -303,9 +306,24 @@ const dormSoftVar = d => +d===2 ? 'var(--d2-soft)' : 'var(--d3-soft)';
 const dormVar = d => +d===2 ? 'var(--d2)' : 'var(--d3)';
 const priceOf = u => (EST[u.id] && EST[u.id].precio) ? EST[u.id].precio : u.list;
 
-// ---------- geometry ----------
+// ---------- geometry & lazy assets ----------
 function linesToD(str){ if(!str) return ''; let d=''; for(const line of str.split(';')){ const p=line.split(' '); d+='M'+p[0].replace(',',' '); for(let i=1;i<p.length;i++) d+='L'+p[i].replace(',',' '); } return d; }
-const PATHS = {walls:linesToD(D.geo.tipo.walls), carp:linesToD(D.geo.tipo.carp), fur:linesToD(D.geo.tipo.fur)};
+const PATHS = {walls:'', carp:'', fur:''};
+function applyGeo(){ if(!D.geo?.tipo?.walls) return; PATHS.walls=linesToD(D.geo.tipo.walls); PATHS.carp=linesToD(D.geo.tipo.carp); PATHS.fur=linesToD(D.geo.tipo.fur); }
+applyGeo();
+const assetCache = {};
+function loadAsset(name){
+  if(assetCache[name]) return assetCache[name];
+  const ready = name==='geo' ? !!PATHS.walls : Object.keys(D[name]||{}).length>0;
+  if(ready) return assetCache[name]=Promise.resolve(D[name]);
+  assetCache[name] = fetch(`assets/${name}.json`).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }).then(v=>{
+    D[name]=v;
+    if(name==='geo') applyGeo();
+    if(name==='plans' && three?.attachFloorPlans) three.attachFloorPlans();
+    return v;
+  }).catch(()=>{ delete assetCache[name]; return null; });
+  return assetCache[name];
+}
 const polyD = pts => 'M'+pts.map(p=>p[0]+' '+p[1]).join('L')+'Z';
 const shapeD = shp => shp.map(s => polyD(s.o) + s.h.map(polyD).join('')).join('');
 const foot = u => D.g3.footT[u.k];
@@ -503,21 +521,29 @@ function renderFicha(u){
       <div class="chips" id="admS">${['disponible','reservada','no disponible','vendida','bloqueada'].map(x=>`<button class="chip" data-v="${x}" aria-pressed="${x===s}" ${canWrite?'':'disabled'}>${x}</button>`).join('')}</div>
       <input id="admP" type="number" step="1000" placeholder="Precio del equipo (vacío = lista)" value="${e.precio||''}" ${canWrite?'':'disabled'}>
       <textarea id="admN" rows="2" placeholder="Nota interna (sin datos personales)" ${canWrite?'':'disabled'}>${e.nota?esc(e.nota):''}</textarea>
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="gbtn dark" id="admSave" ${canWrite?'':'disabled'}>Guardar</button><span class="note" style="margin:0" id="admMsg">${canWrite?(e.at?'Actualizado '+new Date(e.at).toLocaleString('es-ES'):'Pulsa un estado para cambiarlo en la nube'):'Solo lectura'}</span></div></div>` : backend ? `<div class="adm"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span class="note" style="margin:0">Estado comercial · gestión en la nube</span><button class="gbtn" id="teamLoginToggle" aria-pressed="${showTeamLogin}">Acceso equipo</button></div>${showTeamLogin ? teamAuthBoxHtml() : ''}</div>` : ''}
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="gbtn dark" id="admSave" ${canWrite?'':'disabled'}>Guardar</button><span class="note" style="margin:0" id="admMsg">${canWrite?(e.at?'Actualizado '+new Date(e.at).toLocaleString('es-ES'):'Pulsa un estado para cambiarlo en la nube'):'Solo lectura'}</span></div></div>` : backend ? `<div class="adm"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span class="note" style="margin:0">Estado comercial · gestión en la nube</span><button class="gbtn" id="teamLoginToggle" aria-pressed="${showTeamLogin}">Acceso equipo</button></div>${(showTeamLogin || resetToken) ? teamAuthBoxHtml() : ''}</div>` : ''}
   </div>${cmpBar()}`;
   lastPlanSvg = svg; lastPlanName = `plano-${u.id}`;
   const pl = plansFor(u); let cur = pl.own ? 'own' : 'svg';
   const showPlan = k => { cur=k; const im = k==='own'?pl.own:k==='opt'?pl.opt:null;
-    $('openPlan').innerHTML = im ? `<img src="${im.img}" alt="Plano comercial ${u.id}" style="display:block;width:100%;height:auto">` : svg;
+    if(!im && !PATHS.walls){ $('openPlan').innerHTML = '<div class="note" style="padding:20px;margin:0;text-align:center">Cargando plano…</div>'; }
+    else $('openPlan').innerHTML = im ? `<img src="${im.img}" alt="Plano comercial ${u.id}" style="display:block;width:100%;height:auto">` : svg;
     $('pcart').textContent = k==='own' ? `Plano comercial · tipo ${+u.portal}-${u.letter}` : k==='opt' ? `Distribución opcional · tipo ${+u.portal}-${u.letter}` : `Plano con superficies · ${u.id}`;
     document.querySelectorAll('#ptabs [data-pt]').forEach(b=>b.setAttribute('aria-pressed', b.dataset.pt===k)); };
   showPlan(cur);
+  if(!PATHS.walls || !Object.keys(D.plans).length){
+    Promise.all([loadAsset('geo'), loadAsset('plans')]).then(()=>{
+      if(panelView==='ficha' && selId===u.id && !isEditingInput()){
+        const sc=$('panel').scrollTop; renderFicha(u); $('panel').scrollTop=sc;
+      }
+    });
+  }
   document.querySelectorAll('#ptabs [data-pt]').forEach(b=>b.onclick=()=>showPlan(b.dataset.pt));
   $('back').onclick = () => { selId = null; panelView='home'; try { history.replaceState(null,'',location.pathname+location.search); } catch(e){} refresh(); };
   $('openPlan').onclick = () => { const im = cur==='own'?pl.own:cur==='opt'?pl.opt:null; $('pvTitle').textContent = (im?(cur==='opt'?'Distribución opcional · ':'Plano comercial · '):'Plano con superficies · ')+u.id; $('pvBody').innerHTML = im ? `<img src="${im.img}" alt="" style="width:min(1100px,100%);height:auto">` : svg; lastPlanImg = im ? im.img : null; $('pv').hidden = false; };
   $('cmpAdd').onclick = () => { if(compare.includes(u.id)) compare = compare.filter(x=>x!==u.id); else compare = [...compare, u.id].slice(-3); renderPanel(); };
   $('copyLink').onclick = async () => { const url = location.href.split('#')[0]+'#'+u.id; try { await navigator.clipboard.writeText(url); $('copied').hidden=false; } catch(err){ $('copied').textContent=url; $('copied').hidden=false; } };
-  $('seeFacade').onclick = () => { const k = ['A2','A3','A1','A4'].find(k=>D.elev[k].units.some(x=>x.k===u.k)); if(k){ curElev=k; } setMode('alzado'); };
+  $('seeFacade').onclick = async () => { await loadAsset('elev'); const k = ['A2','A3','A1','A4'].find(k=>D.elev[k]?.units?.some(x=>x.k===u.k)); if(k){ curElev=k; } setMode('alzado'); };
   if(db){
     let picked = s;
     document.querySelectorAll('#admS .chip').forEach(b=>b.onclick=()=>{ picked=b.dataset.v; document.querySelectorAll('#admS .chip').forEach(x=>x.setAttribute('aria-pressed',x===b)); });
@@ -525,23 +551,28 @@ function renderFicha(u){
   } else if(backend && teamUser){
     let picked = s;
     const saveCloud = async () => {
-      $('admMsg').textContent = 'Guardando en la nube…';
+      if($('admMsg')) $('admMsg').textContent = 'Guardando en la nube…';
+      const rawP = $('admP')?.value?.trim();
       const payload = {
         id: u.id,
         s: picked,
-        precio: Number($('admP').value) || null,
-        nota: ($('admN').value || '').slice(0, 500) || null,
+        precio: rawP ? Number(rawP) : null,
+        nota: ($('admN')?.value || '').slice(0, 500) || null,
         updated_at: new Date().toISOString()
       };
       const { error } = await backend.from('unit_states').upsert(payload, { onConflict: 'id' }).select();
       if(error){
-        $('admMsg').textContent = error.code === '42501' ? 'Sin permisos de edición.' : (error.message || 'No se pudo guardar.');
+        if($('admMsg')) $('admMsg').textContent = error.code === '42501' ? 'Sin permisos de edición.' : (error.message || 'No se pudo guardar.');
         return;
       }
       EST[u.id] = { s: payload.s, precio: payload.precio, nota: payload.nota, at: Date.now() };
-      const sc = $('panel').scrollTop;
-      refresh();
-      $('panel').scrollTop = sc;
+      lastCloudSig = cloudSig(EST);
+      refreshCounts();
+      refreshStage();
+      const fPill = document.querySelector('.fhead .pill');
+      if(fPill){ fPill.className = 'pill ' + sClass(payload.s); fPill.textContent = SLABEL[payload.s].toLowerCase(); }
+      const fBig = document.querySelector('.fprice .big'), fSmall = document.querySelector('.fprice small');
+      if(fBig){ const np = priceOf(u); fBig.textContent = np ? eur(np) : 'A consultar'; if(fSmall) fSmall.textContent = np ? `${fmt(np/u.util,0)} €/m² útil` : 'Precio pendiente de lista'; }
       if($('admMsg')) $('admMsg').textContent = 'Guardado en la nube ✓';
     };
     document.querySelectorAll('#admS .chip').forEach(b => b.onclick = () => {
@@ -603,7 +634,7 @@ function rankUnits(a){
     let score = 0, max = 0; const why = [];
     const add = (w, ok, txt) => { max += w; if(ok>0){ score += w*ok; if(txt && ok>=.99) why.push(txt); } };
     if(a.dorm){ add(3, String(u.dorm)===a.dorm ? 1 : 0, `${u.dorm} dormitorios, como buscas`); }
-    if(a.budget){ const p = priceOf(u); add(3, !p ? .5 : p<=a.budget ? 1 : Math.max(0,1-(p-a.budget)/30000), p&&p<=a.budget?`${eur(p)}, dentro de tu presupuesto`:''); }
+    if(a.budget){ const p = priceOf(u); add(3, !p ? .2 : p<=a.budget ? 1 : Math.max(0,1-(p-a.budget)/30000), p&&p<=a.budget?`${eur(p)}, dentro de tu presupuesto`:''); }
     if(a.sun==='mucho'){ const h=winterSun(u); add(2, Math.min(1,h/8), h>=7?`${hoursTxt(h)} de sol el 21 de diciembre`:''); }
     if(a.sun==='fresco'){ const h=sunOnUnit(u,2026,5,21).hours; add(2, Math.max(0,1-h/12), h<=7?'Poco sol de tarde en verano':''); }
     if(a.alt==='alta'){ add(1.5, (u.floor-1)/4, u.floor>=4?`${FNAME[u.floor]} planta, de las más altas`:''); }
@@ -680,6 +711,7 @@ function openOv(id){ $(id).hidden = false; }
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{ b.closest('.ov,.pv').hidden = true; });
 document.addEventListener('keydown', e => { if(e.key==='Escape') document.querySelectorAll('.ov,.pv').forEach(o=>o.hidden=true); });
 function renderCmp(){
+  if(!PATHS.walls){ $('cmpGrid').innerHTML = '<div class="note">Cargando planos comparativos…</div>'; loadAsset('geo').then(()=>{ if(!$('ovCmp').hidden) renderCmp(); }); return; }
   const us = compare.map(id=>byId[id]);
   const rows = [['Precio',u=>priceOf(u),'min',v=>v?eur(v):'A consultar'],['€/m² útil',u=>priceOf(u)?priceOf(u)/u.util:null,'min',v=>v?fmt(v,0)+' €':'—'],['Útil',u=>u.util,'max',v=>fmt(v)+' m²'],['Terraza',u=>u.ext,'max',v=>v?fmt(v)+' m²':'—'],['Dormitorios',u=>u.dorm,'max',v=>v],['Baños',u=>u.banos,'max',v=>v],['Planta',u=>u.floor,'max',v=>FNAME[v]],['Sol 21-dic',u=>winterSun(u),'max',v=>hoursTxt(v)],['Orientación comercial',u=>u.oriOff||'—',null,v=>v],['Orientación solar',u=>solarTxt(u)||'—',null,v=>v],['Posición',u=>u.pos||'—',null,v=>v]];
   $('cmpGrid').innerHTML = us.map(u=>`<div class="cmpcol"><div class="eyebrow">Portal ${+u.portal} · ${FNAME[u.floor]} planta</div><div class="fcode">${u.id}</div><div class="plan">${salesSvg(u,true)}</div><table class="cmpt">${rows.map(([l,f,best,fm])=>{ const vals=us.map(f).filter(v=>typeof v==='number'); const v=f(u); const b = best && typeof v==='number' && vals.length>1 && v===(best==='min'?Math.min(...vals):Math.max(...vals)); return `<tr><td>${l}</td><td class="${b?'best':''}">${fm(v)}</td></tr>`; }).join('')}</table><button class="x" data-rm="${u.id}">Quitar</button></div>`).join('');
@@ -691,9 +723,9 @@ function renderSup(){
   const COLS=[['id','Vivienda'],['planta','Planta'],['portal','Portal'],['tipo','Tipo'],['util','Útil m²',1],['ext','Terraza m²',1],['cons','Constr. m²',1],['banos','Baños',1],['ori','Orientación'],['solar','Orientación solar'],['estado','Estado'],['lista','Lista €',1],['eurm2','€/m² útil',1]];
   const rs = supRows().sort((a,b)=>{const x=a[sortKey],y=b[sortKey]; return (x>y?1:x<y?-1:0)*sortDir;});
   const t=$('supTable'); t.tHead.innerHTML='<tr>'+COLS.map(([k,l,n])=>`<th class="${n?'n':''}" data-k="${k}">${l}${sortKey===k?(sortDir>0?' ▲':' ▼'):''}</th>`).join('')+'</tr>';
-  t.tBodies[0].innerHTML = rs.map(r=>`<tr data-id="${r.id}" style="cursor:pointer"><td><b>${r.id}</b></td><td>${FNAME[r.planta]}</td><td>${r.portal}</td><td>${r.tipo}</td><td class="n">${fmt(r.util)}</td><td class="n">${r.ext?fmt(r.ext):'—'}</td><td class="n">${fmt(r.cons)}</td><td class="n">${r.banos}</td><td>${r.ori}</td><td><span class="pill ${sClass(r.estado)}">${SLABEL[r.estado].toLowerCase()}</span></td><td class="n">${r.lista?r.lista.toLocaleString('es-ES'):'—'}</td><td class="n">${r.eurm2?r.eurm2.toLocaleString('es-ES'):'—'}</td></tr>`).join('');
+  t.tBodies[0].innerHTML = rs.map(r=>`<tr data-id="${r.id}" style="cursor:pointer"><td><b>${r.id}</b></td><td>${FNAME[r.planta]}</td><td>${r.portal}</td><td>${r.tipo}</td><td class="n">${fmt(r.util)}</td><td class="n">${r.ext?fmt(r.ext):'—'}</td><td class="n">${fmt(r.cons)}</td><td class="n">${r.banos}</td><td>${esc(r.ori)}</td><td>${esc(r.solar||'—')}</td><td><span class="pill ${sClass(r.estado)}">${SLABEL[r.estado].toLowerCase()}</span></td><td class="n">${r.lista?r.lista.toLocaleString('es-ES'):'—'}</td><td class="n">${r.eurm2?r.eurm2.toLocaleString('es-ES'):'—'}</td></tr>`).join('');
   const sum=k=>rs.reduce((a,r)=>a+(r[k]||0),0);
-  t.tFoot.innerHTML=`<tr><td colspan="4">${rs.length} viviendas</td><td class="n">${fmt(sum('util'))}</td><td class="n">${fmt(sum('ext'))}</td><td class="n">${fmt(sum('cons'))}</td><td class="n">${sum('banos')}</td><td colspan="2"></td><td class="n">${sum('lista').toLocaleString('es-ES')}</td><td></td></tr>`;
+  t.tFoot.innerHTML=`<tr><td colspan="4">${rs.length} viviendas</td><td class="n">${fmt(sum('util'))}</td><td class="n">${fmt(sum('ext'))}</td><td class="n">${fmt(sum('cons'))}</td><td class="n">${sum('banos')}</td><td colspan="3"></td><td class="n">${sum('lista').toLocaleString('es-ES')}</td><td></td></tr>`;
   const g={}; UNITS.forEach(u=>(g[u.tipo]=g[u.tipo]||[]).push(u));
   $('mix').innerHTML = Object.entries(g).sort().map(([k,us])=>{ const ut=us.map(u=>u.util); return `<div class="card"><div class="eyebrow">${k}</div><b>${us.length} viviendas</b><div class="note" style="margin-top:2px">${fmt(Math.min(...ut),1)}–${fmt(Math.max(...ut),1)} m² útiles · ${us.filter(isFree).length} libres</div></div>`; }).join('') + `<div class="card"><div class="eyebrow">Anejos del bloque</div><b>152 plazas</b><div class="note" style="margin-top:2px">21 plazas de moto · 141 trasteros bajo cubierta · piscina comunitaria</div></div>`;
 }
@@ -750,7 +782,8 @@ $('modeSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); 
 $('dormSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; F.dorm = b.dataset.d; refresh(); });
 $('showSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; show=b.dataset.s; [...$('showSeg').children].forEach(x=>x.setAttribute('aria-pressed',x===b)); refreshStage(); });
 const EKEYS=['A2','A3','A1','A4'];
-$('elevSeg').innerHTML = EKEYS.map(k=>`<button data-k="${k}">${D.elev[k].name}</button>`).join('');
+$('elevSeg').innerHTML = EKEYS.map(k=>`<button data-k="${k}">${D.elev[k]?.name||k}</button>`).join('');
+if(Object.keys(D.elev||{}).length) $('elevSeg').dataset.ready='1';
 $('elevSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; curElev=b.dataset.k; refreshStage(); });
 let flatZoom = 1, flatPanX = 0, flatPanY = 0;
 function applyFlatTransform(){
@@ -800,8 +833,10 @@ function setMode(m){
   $('gl').hidden = m!=='3d'; $('flat').hidden = m==='3d'; $('tags').hidden = m!=='3d';
   $('showSeg').hidden = m!=='3d'; $('elevSeg').hidden = m!=='alzado'; levelsEl.hidden = m==='alzado';
   if($('fzoom')) $('fzoom').hidden = m!=='plano';
+  if($('elevSeg').dataset.ready!=='1' && Object.keys(D.elev||{}).length){ $('elevSeg').innerHTML = EKEYS.map(k=>`<button data-k="${k}">${D.elev[k]?.name||k}</button>`).join(''); $('elevSeg').dataset.ready='1'; }
   resetFlatTransform();
   renderLevels(); refreshStage();
+  if(m==='3d' && three?.startLoop) three.startLoop();
 }
 function refreshStage(){
   if(mode==='3d'){ init3D(); update3D(); }
@@ -809,6 +844,8 @@ function refreshStage(){
   else renderFlatElev();
 }
 function renderFlatPlan(){
+  const svg=$('flatSvg');
+  if(!PATHS.walls){ svg.setAttribute('viewBox','0 0 1000 300'); svg.innerHTML='<text x="500" y="150" text-anchor="middle" font-size="22" fill="var(--ink-3)">Cargando plano vectorial…</text>'; loadAsset('geo').then(()=>{ if(mode==='plano') renderFlatPlan(); }); return; }
   const f = level||1, us = UNITS.filter(u=>u.floor===f);
   let s = `<path d="${PATHS.fur}" stroke="rgba(28,36,38,0.34)" stroke-width="3" fill="none"/>`;
   for(const u of us){ const sel=u.id===selId, fr=isFree(u), dim=filtersOn()&&!passes(u);
@@ -818,9 +855,12 @@ function renderFlatPlan(){
   for(const [p,[x,y]] of Object.entries(D.portals)){ const lbl=`P${+p}`, bw=lbl.length>2?270:230; s += `<g class="ptag" pointer-events="none"><rect x="${x-bw/2}" y="${y-82}" width="${bw}" height="164" rx="42" fill="#1C2426" stroke="#FFFFFF" stroke-width="14"/><text x="${x}" y="${y+3}" text-anchor="middle" dominant-baseline="central" font-family="Archivo,sans-serif" font-weight="800" font-size="102" letter-spacing="4" fill="#FFFFFF">${lbl}</text></g>`; }
   s += `<g transform="translate(1000 2900) rotate(${-NORTH})" pointer-events="none"><circle r="260" fill="var(--sheet)" stroke="var(--ink)" stroke-width="8"/><path d="M0 -220L78 130L0 65L-78 130Z" fill="var(--ink)"/></g><text x="${1000-Math.sin(NORTH*Math.PI/180)*380}" y="${2900-Math.cos(NORTH*Math.PI/180)*380+60}" text-anchor="middle" font-size="180" font-family="IBM Plex Mono,monospace" fill="var(--ink)" pointer-events="none">N</text>`;
   s += `<text x="2600" y="4300" text-anchor="middle" font-family="Archivo,sans-serif" font-size="260" font-weight="700" fill="var(--ink-3)" opacity=".5" pointer-events="none">PLANTA ${FNAME[f].toUpperCase()}</text>`;
-  const svg=$('flatSvg'); svg.setAttribute('viewBox','-60 -40 6780 8540'); svg.setAttribute('preserveAspectRatio','xMidYMid meet'); svg.innerHTML=s;
+  svg.setAttribute('viewBox','-60 -40 6780 8540'); svg.setAttribute('preserveAspectRatio','xMidYMid meet'); svg.innerHTML=s;
 }
 function renderFlatElev(){
+  const svg=$('flatSvg');
+  if(!D.elev || !D.elev[curElev]){ svg.setAttribute('viewBox','0 0 1000 300'); svg.innerHTML='<text x="500" y="150" text-anchor="middle" font-size="22" fill="var(--ink-3)">Cargando alzados…</text>'; loadAsset('elev').then(()=>{ if(Object.keys(D.elev||{}).length){ $('elevSeg').innerHTML = EKEYS.map(k=>`<button data-k="${k}">${D.elev[k]?.name||k}</button>`).join(''); $('elevSeg').dataset.ready='1'; } if(mode==='alzado') renderFlatElev(); }); return; }
+  if($('elevSeg').dataset.ready!=='1'){ $('elevSeg').innerHTML = EKEYS.map(k=>`<button data-k="${k}">${D.elev[k]?.name||k}</button>`).join(''); $('elevSeg').dataset.ready='1'; }
   [...$('elevSeg').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===curElev));
   const e = D.elev[curElev];
   let s = `<image href="${e.img}" x="0" y="0" width="${e.w}" height="${e.h}"/>`;
@@ -832,7 +872,7 @@ function renderFlatElev(){
     if(eu.x1-vx>130) s += `<g class="utag" pointer-events="none"><circle cx="${vx+27}" cy="${y0+3+h/2}" r="17" style="stroke-width:3"/><text x="${vx+27}" y="${y0+3+h/2}" text-anchor="middle" dominant-baseline="central" font-size="19">${u.letter}</text></g><text x="${vx+52}" y="${y0+3+h/2}" dominant-baseline="central" font-size="17" font-family="IBM Plex Mono,monospace" fill="#1C2426" paint-order="stroke" stroke="#fff" stroke-width="4" pointer-events="none">${u.id}</text>`;
     s += `</g>`;
   }
-  const svg=$('flatSvg'); svg.setAttribute('viewBox',`0 0 ${e.w} ${e.h}`); svg.innerHTML=s;
+  svg.setAttribute('viewBox',`0 0 ${e.w} ${e.h}`); svg.innerHTML=s;
 }
 $('flatSvg').addEventListener('click', e=>{ if(window.__skipFlatClick) return; const g=e.target.closest('.pu'); if(g) select(g.dataset.id); });
 
@@ -1397,39 +1437,52 @@ function init3D(){
   // ================= Roof from the SKP: sloped zinc faldones (35°), flat roof slab, chimneys and eave slab =================
   const roof=skpGroup(['Forjado_BajoCubierta_Alero','Cubierta_Faldones_35deg','Cubierta_Meseta_Superior','Chimeneas_Cubierta'],0);
   scene.add(roof);
-  // furnished commercial plans laid on each floor (shown when the floor is cut open)
-  const ptex = {};
+  // furnished commercial plans laid on each floor (attached once plans load)
+  const ptex = {}; let plansAttached = false;
   const texFor = (key, mirror) => { const id=key+(mirror?'m':''); if(ptex[id]) return ptex[id]; const t=loader.load(D.plans[key].img); t.anisotropy=4; if(mirror){ t.wrapT=THREE.RepeatWrapping; t.repeat.set(1,-1); t.offset.set(0,1); } return ptex[id]=new THREE.MeshBasicMaterial({map:t}); };
   const MIRY = (471-428.55)*100;
-  for(const t of D.tipo){
-    let key=null, mirror=false; const ownK=t.portal+t.letter;
-    if(D.plans[ownK]) key=ownK; else if(t.twin){ const m=t.twin.match(/P(\d+)-([A-D])/); if(m && D.plans[m[1]+m[2]]){ key=m[1]+m[2]; mirror=true; } }
-    if(!key || !D.plans[key].fit3d) continue;
-    const pl=D.plans[key], [bx0,by0,bx1,by1]=pl.bbox; const sc=((bx1-bx0)/pl.w+(by1-by0)/pl.h)/2;
-    const wm=pl.w*sc/100, hm=pl.h*sc/100; let cx=(bx0+bx1)/200, cz=(by0+by1)/200; if(mirror) cz = (2*MIRY-(by0+by1)/2)/100;
-    for(const f of FLOORS){ const g=new THREE.PlaneGeometry(wm,hm); g.rotateX(-Math.PI/2); const m=new THREE.Mesh(g,texFor(key,mirror)); m.position.set(cx,f*H+0.34,cz); m.userData.plan=true; m.visible=false; floors[f].add(m); }
+  function attachFloorPlans(){
+    if(plansAttached || !D.plans || !Object.keys(D.plans).length) return;
+    plansAttached = true;
+    for(const t of D.tipo){
+      let key=null, mirror=false; const ownK=t.portal+t.letter;
+      if(D.plans[ownK]) key=ownK; else if(t.twin){ const m=t.twin.match(/P(\d+)-([A-D])/); if(m && D.plans[m[1]+m[2]]){ key=m[1]+m[2]; mirror=true; } }
+      if(!key || !D.plans[key].fit3d) continue;
+      const pl=D.plans[key], [bx0,by0,bx1,by1]=pl.bbox; const sc=((bx1-bx0)/pl.w+(by1-by0)/pl.h)/2;
+      const wm=pl.w*sc/100, hm=pl.h*sc/100; let cx=(bx0+bx1)/200, cz=(by0+by1)/200; if(mirror) cz = (2*MIRY-(by0+by1)/2)/100;
+      const cut = level || 6;
+      for(const f of FLOORS){ const g=new THREE.PlaneGeometry(wm,hm); g.rotateX(-Math.PI/2); const m=new THREE.Mesh(g,texFor(key,mirror)); m.position.set(cx,f*H+0.34,cz); m.userData.plan=true; m.visible=(f===cut && cut<6); floors[f].add(m); }
+    }
   }
-  three={renderer,scene,cam,ctr,sun,hemi,fillLight,skyUniforms,skyDome,poolWaterMat,floors,unitMeshes,roof}; window.__T=three;
+  attachFloorPlans();
+  let rafId=null;
+  const v=new THREE.Vector3();
+  function resize(){ const w=canvas.clientWidth,h=canvas.clientHeight; if(!w||!h) return; const pr=renderer.getPixelRatio(); if(canvas.width!==Math.round(w*pr)||canvas.height!==Math.round(h*pr)){ renderer.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); } }
+  function stepLoop(now){
+    if(mode!=='3d'){ rafId=null; return; }
+    rafId=requestAnimationFrame(stepLoop);
+    resize(); ctr.update();
+    if(poolWaterMat && poolWaterMat.normalMap){ poolWaterMat.normalMap.offset.x=(now||0)*0.000018; poolWaterMat.normalMap.offset.y=(now||0)*0.000011; }
+    skyDome.position.copy(cam.position);
+    renderer.render(scene,cam);
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    for(const el of $('tags').children){ const u=byId[el.dataset.id]; const c=u.__c; v.set(c[0],c[1],c[2]).project(cam); const vis=v.z<1 && Math.abs(v.x)<1.1 && Math.abs(v.y)<1.1; el.style.display=vis?'':'none'; if(vis) el.style.transform=`translate(${(v.x*.5+.5)*w}px,${(-v.y*.5+.5)*h}px) translate(-50%,calc(-100% - 6px))`; }
+  }
+  function startLoop(){ if(!rafId && mode==='3d') rafId=requestAnimationFrame(stepLoop); }
+  three={renderer,scene,cam,ctr,sun,hemi,fillLight,skyUniforms,skyDome,poolWaterMat,floors,unitMeshes,roof,attachFloorPlans,startLoop}; window.__T=three;
   const ray=new THREE.Raycaster(), v2=new THREE.Vector2(); let down=null;
   const pick=e=>{ const r=canvas.getBoundingClientRect(); v2.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1); ray.setFromCamera(v2,cam); return ray.intersectObjects(unitMeshes.filter(m=>m.parent.visible),false)[0]; };
   canvas.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];});
   canvas.addEventListener('pointerup',e=>{ if(!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5) return; const h=pick(e); if(h) select(h.object.userData.id); });
   canvas.addEventListener('pointermove',e=>{ if(e.buttons) { $('tip').style.opacity=0; return; } const h=pick(e), tip=$('tip'); if(h){ const u=byId[h.object.userData.id]; const r=$('stage').getBoundingClientRect(); tip.innerHTML=`<b>${u.id}</b>${u.tipo} · ${SLABEL[st(u.id)].toLowerCase()}${priceOf(u)&&isFree(u)?' · '+eur(priceOf(u)):''}`; tip.style.left=(e.clientX-r.left)+'px'; tip.style.top=(e.clientY-r.top)+'px'; tip.style.opacity=1; canvas.style.cursor='pointer'; } else { tip.style.opacity=0; canvas.style.cursor=''; } });
   canvas.addEventListener('pointerleave',()=>{$('tip').style.opacity=0;});
-  const v=new THREE.Vector3();
-  function resize(){ const w=canvas.clientWidth,h=canvas.clientHeight; if(!w||!h) return; const pr=renderer.getPixelRatio(); if(canvas.width!==Math.round(w*pr)||canvas.height!==Math.round(h*pr)){ renderer.setSize(w,h,false); cam.aspect=w/h; cam.updateProjectionMatrix(); } }
-  (function loop(now){ requestAnimationFrame(loop); if(mode!=='3d') return; resize(); ctr.update();
-    if(poolWaterMat && poolWaterMat.normalMap){ poolWaterMat.normalMap.offset.x=(now||0)*0.000018; poolWaterMat.normalMap.offset.y=(now||0)*0.000011; }
-    skyDome.position.copy(cam.position);
-    renderer.render(scene,cam);
-    const w=canvas.clientWidth,h=canvas.clientHeight;
-    for(const el of $('tags').children){ const u=byId[el.dataset.id]; const c=u.__c; v.set(c[0],c[1],c[2]).project(cam); const vis=v.z<1 && Math.abs(v.x)<1.1 && Math.abs(v.y)<1.1; el.style.display=vis?'':'none'; if(vis) el.style.transform=`translate(${(v.x*.5+.5)*w}px,${(-v.y*.5+.5)*h}px) translate(-50%,calc(-100% - 6px))`; }
-  })();
+  startLoop();
 }
 function unitCenter(u){ if(u.__c) return u.__c; const [x0,y0,x1,y1]=bboxOf(u); u.__c=[(x0+x1)/200, u.floor*H+H-0.2, (y0+y1)/200]; return u.__c; }
 function update3D(){
   if(!three) return;
   const cut = level || 6;
+  if(cut < 6 && (!D.plans || !Object.keys(D.plans).length)) loadAsset('plans');
   three.floors.forEach((g,i)=>{ g.visible = i<=cut; g.children.forEach(c=>{ if(c.userData.body) c.scale.y=(i===cut && cut<6)?0.32:1; if(c.userData.plan) c.visible=(i===cut && cut<6); }); });
   three.roof.visible = cut===6;
   for(const m of three.unitMeshes){
@@ -1481,30 +1534,50 @@ function updateSun(){
       three.scene.fog.color.copy(three.skyUniforms.uHor.value);
     }
   }
-  if(panelView==='ficha' && selId){ clearTimeout(window.__st); window.__st=setTimeout(()=>{ const sc=$('panel').scrollTop; renderPanel(); $('panel').scrollTop=sc; },200); }
+  if(panelView==='ficha' && selId && !isEditingInput()){ clearTimeout(window.__st); window.__st=setTimeout(()=>{ if(isEditingInput()) return; const sc=$('panel').scrollTop; renderPanel(); $('panel').scrollTop=sc; },200); }
 }
 ['sDay','sHour'].forEach(id=>$(id).addEventListener('input',updateSun));
 $('presets').addEventListener('click',e=>{ const b=e.target.closest('button'); if(!b) return; e.preventDefault(); if(b.dataset.d==='hoy'){ const n=new Date(); $('sDay').value=dayOf(n.getMonth(),n.getDate()); } else { const [m,d]=b.dataset.d.split('-').map(Number); $('sDay').value=dayOf(m-1,d); } updateSun(); });
 let playing=null;
 $('play').onclick=()=>{ if(playing){ clearInterval(playing); playing=null; $('playIco').setAttribute('d','M4 2.5v11l9-5.5z'); return; } $('playIco').setAttribute('d','M4 3h3v10H4zM9 3h3v10H9z'); playing=setInterval(()=>{ let v=+$('sHour').value+0.25; if(v>21.5) v=7; $('sHour').value=v; updateSun(); },140); };
 
-// ---------- refresh ----------
+// ---------- refresh & cloud sync ----------
+function isEditingInput(){ const id=document.activeElement?.id||''; return ['admP','admN','teamEmail','teamPass','teamNewPass'].includes(id); }
+function refreshCounts(){
+  const free = UNITS.filter(isFree).length;
+  const saleFree = UNITS.filter(u => (SALE_PORTALS.has(String(u.portal)) || SALE_PORTALS.has(String(+u.portal))) && isFree(u)).length;
+  $('tallyN').textContent = free;
+  $('tally').querySelector('span:last-child').textContent = `libres de ${UNITS.length}`;
+  if($('brandSub')) $('brandSub').textContent = `A la venta: portales 9 a 12 · ${saleFree} disponible${saleFree===1?'':'s'}${free!==saleFree?` · ${free} libres en total`:''} · Valladolid`;
+}
 function refresh(){
   [...$('dormSeg').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.d===F.dorm));
-  const free = UNITS.filter(isFree).length; $('tallyN').textContent = free; $('tally').querySelector('span:last-child').textContent = `libres de ${UNITS.length}`;
+  refreshCounts();
   renderPanel(); refreshStage();
 }
 function syncNoteText(){ const n=$('syncNote'); if(!n) return; n.textContent = db ? (canWrite?'Estados compartidos con el equipo, en directo.':'Estados del equipo (solo lectura).') : backend ? (teamUser?'Estados compartidos en la nube (AWS) · modo edición activo.':'Estados compartidos en la nube (AWS).') : ''; }
 
+let lastCloudSig = '';
+const cloudSig = m => Object.keys(m).sort().map(id => { const r=m[id]; return `${id}|${r.s}|${r.precio??''}|${r.nota??''}|${r.at??''}`; }).join(';');
+
 async function syncCloudStates(){
   if(!backend) return;
-  const { data, error } = await backend.from('unit_states').select('id,s,precio,nota,updated_at');
+  const cols = teamUser ? 'id,s,precio,nota,updated_at' : 'id,s,precio,updated_at';
+  const { data, error } = await backend.from('unit_states').select(cols);
   if(error || !Array.isArray(data)) return;
   const m = {};
   for(const r of data){
-    m[r.id] = { s: r.s, precio: r.precio, nota: r.nota, at: r.updated_at ? Date.parse(r.updated_at) : null };
+    m[r.id] = { s: r.s, precio: r.precio, nota: r.nota ?? null, at: r.updated_at ? Date.parse(r.updated_at) : null };
   }
+  const sig = cloudSig(m);
+  if(sig === lastCloudSig) return;
+  lastCloudSig = sig;
   EST = m;
+  if(isEditingInput()){
+    refreshCounts();
+    refreshStage();
+    return;
+  }
   const sc = $('panel').scrollTop;
   refresh();
   $('panel').scrollTop = sc;
@@ -1514,6 +1587,7 @@ async function syncCloudStates(){
 renderLevels(); setMode('3d'); updateSun();
 const h0 = decodeURIComponent(location.hash.slice(1)); if(byId[h0]) select(h0); else refresh();
 window.addEventListener('hashchange',()=>{ const h=decodeURIComponent(location.hash.slice(1)); if(byId[h] && h!==selId) select(h); });
+setTimeout(() => { ['plans','geo','elev'].reduce((p,k)=>p.then(()=>loadAsset(k)), Promise.resolve()); }, 1200);
 
 // ---------- capabilities ----------
 (async () => {
@@ -1527,7 +1601,7 @@ window.addEventListener('hashchange',()=>{ const h=decodeURIComponent(location.h
         canWrite = !!teamUser;
       } catch(e){}
       await syncCloudStates();
-      setInterval(() => { if(!document.hidden) syncCloudStates(); }, 15000);
+      setInterval(() => { if(!document.hidden) syncCloudStates(); }, 60000);
       window.addEventListener('focus', () => { syncCloudStates(); });
     }
     const [dbc, uc, dl] = await Promise.all([window.claude?.use('db'), window.claude?.use('user'), window.claude?.use('downloads')]);
