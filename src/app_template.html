@@ -1005,6 +1005,11 @@ function init3D(){
       green:M({color:0x103A1E,roughness:.6}),
       water:poolWaterMat,
       poolTile:M({map:poolTileT,roughness:.4,envMapIntensity:.6}),
+      poolCoping:M({color:0xF4F2EC,roughness:.58,envMapIntensity:.35}),
+      poolApron:M({color:0x9B6A5A,roughness:.85,envMapIntensity:.2}),
+      poolGrass:M({map:grassT,color:0x366B33,roughness:.96,envMapIntensity:.1}),
+      laneLine:M({color:0x0E4668,roughness:.5}),
+      solarPanel:M({color:0x1E2D3D,roughness:.25,metalness:.55,envMapIntensity:1.2}),
       stone:M({map:stoneT,roughness:.78,envMapIntensity:.35}),
       hedge:M({map:grassT,color:0x456B34,roughness:.96}),
       fabric:M({color:0xF6F3EB,roughness:.88})
@@ -1283,40 +1288,68 @@ function init3D(){
     for(let x=-64;x<66;x+=8.5) tree(x,104.8,.95+rnd()*.3);
     for(let z=-14;z<92;z+=8.5) tree(86.2,z,.95+rnd()*.3);
 
-    // ---- Shared central courtyard garden: swimming pool + kids pool + enclosed green paddle court + pergola & garden paths ----
-    flat(3.6,33.2,23.5,48.8,mats.stone,.09,2.2);
-    flat(5.8,37.2,20.2,44.8,mats.poolTile,.05,2);
-    B(mats.stone,13,.09,37.0,14.8,.08,.45); B(mats.stone,13,.09,45.0,14.8,.08,.45);
-    B(mats.stone,5.6,.09,41.0,.45,.08,8.4); B(mats.stone,20.4,.09,41.0,.45,.08,8.4);
-    flat(5.9,37.3,20.1,44.7,mats.water,.12,3);
-    // Adjacent square kids splash pool visible in aerial view
-    flat(20.6,34.4,24.6,38.4,mats.poolTile,.05,1.5); flat(20.7,34.5,24.5,38.3,mats.water,.12,2);
-    // Enclosed green paddle court between our pool and Fase 1
-    flat(-24.5,33.5,-9.5,48.5,mats.pave,.07,2);
-    flat(-23.5,34.5,-10.5,47.5,mats.courtGreen,.08,3);
-    B(mats.paint,-17,.086,41,.1,.005,13);
-    B(mats.paint,-23.4,.086,41,.08,.005,13); B(mats.paint,-10.6,.086,41,.08,.005,13);
-    B(mats.paint,-17,.086,34.6,13,.005,.08); B(mats.paint,-17,.086,47.4,13,.005,.08);
-    for(let px=-23.5;px<=-10.5;px+=3.25){B(mats.metal,px,.08,34.5,.08,2.8,.08);B(mats.metal,px,.08,47.5,.08,2.8,.08);}
-    for(let pz=34.5;pz<=47.5;pz+=3.25){B(mats.metal,-23.5,.08,pz,.08,2.8,.08);B(mats.metal,-10.5,.08,pz,.08,2.8,.08);}
-    const lounger=(x,z,ry)=>{const c=Math.cos(ry),s=Math.sin(ry);B(mats.fabric,x,.16,z,.68,.12,1.88,ry);B(mats.fabric,x-s*.62,.32,z-c*.62,.68,.12,.68,ry);};
-    const parasol=(x,z)=>{put(poleG,mats.steel,x,.15,z,0,.4,2.45,.4);B(mats.fabric,x,2.52,z,2.3,.14,2.3);};
-    [7.5,10.2,13.5,16.2].forEach(lx=>{lounger(lx,35.1,0);lounger(lx,46.9,Math.PI);});
-    parasol(8.85,35.1); parasol(14.85,35.1); parasol(8.85,46.9); parasol(14.85,46.9);
-    B(mats.stone,3.6,.09,31.2,4.4,.08,4.0);
-    [[-1.8,-1.6],[1.8,-1.6],[-1.8,1.6],[1.8,1.6]].forEach(([dx,dz])=>B(mats.pergolaWood,3.6+dx,.14,31.2+dz,.14,2.7,.14));
-    B(mats.pergolaWood,3.6,2.82,29.6,4.0,.14,.12); B(mats.pergolaWood,3.6,2.82,32.8,4.0,.14,.12);
-    for(let lz=29.8;lz<=32.6;lz+=0.45) B(mats.pergolaWood,3.6,2.92,lz,4.1,.12,.06);
-    flat(-10.5,39.5,46.5,42.5,mats.pave,.06,1.6); flat(29.8,21,33.2,39.5,mats.pave,.06,1.6); flat(29.8,42.5,33.2,64,mats.pave,.06,1.6);
+    // ---- Shared central courtyard garden: 24m x 11m L-stepped pool (18m adult + 6m kids), solar pavilion, lawn, paved deck & paddle court ----
+    // Outer light-grey paved courtyard promenade surrounding the pool lawn
+    flat(-6.5,24.5,38.0,57.5,mats.pave,.02,2.2);
+    // Deep-green pool lawn enclosure surrounding the 24x11m pool
+    flat(1.0,31.2,34.5,52.8,mats.poolGrass,.035,4);
+    // Non-slip terracotta pool apron at pavilion head (-X) and stepped south edge (+Z)
+    flat(1.5,35.2,4.0,49.5,mats.poolApron,.055,2);
+    flat(4.0,47.5,22.8,49.5,mats.poolApron,.055,2);
+    // Main adult basin (18.0 m long x 11.0 m wide: x 4..22, z 36.5..47.5) + kids basin (6.0 m x 7.5 m: x 22..28, z 36.5..44.0) => total 24.0 m x 11.0 m
+    flat(4.0,36.5,22.0,47.5,mats.poolTile,.065,2);
+    flat(22.0,36.5,28.0,44.0,mats.poolTile,.065,1.5);
+    // Subtle underwater dark-blue swim lane lines along the 18m pool length
+    [38.7,40.9,43.1,45.3].forEach(lz=>B(mats.laneLine,13.0,.068,lz,16.4,.006,.16));
+    // Rounded/stepped corner Roman stairs entering adult pool at inner step (x 20.4..22.0, z 44.3..47.5)
+    B(mats.poolCoping,21.55,.065,45.9,.9,.055,3.0); B(mats.poolCoping,21.15,.065,45.9,.7,.035,2.6);
+    // Crisp continuous white stone coping rim framing the exact L-stepped 24x11m contour + pool divider
+    B(mats.poolCoping,16.0,.06,36.2,24.6,.10,.6);       // north long wall (straight 24 m!)
+    B(mats.poolCoping,13.0,.06,47.8,18.6,.10,.6);       // south adult wall (18 m)
+    B(mats.poolCoping,25.0,.06,44.3,6.6,.10,.6);        // south kids stepped wall (6 m)
+    B(mats.poolCoping,3.7,.06,42.0,.6,.10,11.6);        // west adult wall (11 m)
+    B(mats.poolCoping,22.0,.06,42.0,.5,.10,11.0);       // interior divider wall between adult & kids
+    B(mats.poolCoping,28.3,.06,40.25,.6,.10,8.1);       // east kids end wall
+    // Transparent shimmering water inside adult & kids pools
+    flat(4.05,36.55,21.75,47.45,mats.water,.125,3.5);
+    flat(22.25,36.55,27.95,43.95,mats.water,.125,2);
+    // Stainless steel pool handrails/ladders
+    B(mats.steel,6.2,.14,36.55,.65,.55,.12); B(mats.steel,6.2,.14,47.45,.65,.55,.12);
+    // Solar-panelled pool changing & filtration pavilion at west pool head (x -3.2..1.5, z 34.5..49.5)
+    B(mats.poolCoping,-0.85,.04,42.0,4.6,2.9,14.8);
+    B(mats.metal,-0.85,.04,42.0,4.7,0.4,15.0);
+    B(mats.solarPanel,-0.7,.04+2.95,42.0,4.9,0.22,15.2);
+    for(let pz=35.4;pz<=48.6;pz+=1.65) B(mats.steel,-0.7,.04+3.18,pz,4.6,.04,.06);
+    // Enclosed green paddle court behind pavilion toward Fase 1
+    flat(-24.5,33.5,-8.5,48.5,mats.pave,.07,2);
+    flat(-23.5,34.5,-9.5,47.5,mats.courtGreen,.08,3);
+    B(mats.paint,-16.5,.086,41,.1,.005,13);
+    B(mats.paint,-23.4,.086,41,.08,.005,13); B(mats.paint,-9.6,.086,41,.08,.005,13);
+    B(mats.paint,-16.5,.086,34.6,13.8,.005,.08); B(mats.paint,-16.5,.086,47.4,13.8,.005,.08);
+    for(let px=-23.5;px<=-9.5;px+=3.5){B(mats.metal,px,.08,34.5,.08,2.8,.08);B(mats.metal,px,.08,47.5,.08,2.8,.08);}
+    for(let pz=34.5;pz<=47.5;pz+=3.25){B(mats.metal,-23.5,.08,pz,.08,2.8,.08);B(mats.metal,-9.5,.08,pz,.08,2.8,.08);}
+    // Sun loungers & cream parasols arranged cleanly along the north & south pool lawn edges
+    const lounger=(x,z,ry)=>{const c=Math.cos(ry),s=Math.sin(ry);B(mats.fabric,x,.08,z,.68,.12,1.88,ry);B(mats.fabric,x-s*.62,.24,z-c*.62,.68,.12,.68,ry);};
+    const parasol=(x,z)=>{put(poleG,mats.steel,x,.05,z,0,.4,2.45,.4);B(mats.fabric,x,2.42,z,2.3,.14,2.3);};
+    [8.0,11.0,14.5,17.5].forEach(lx=>{lounger(lx,33.8,0);lounger(lx,50.8,Math.PI);});
+    parasol(9.5,33.8); parasol(16.0,33.8); parasol(9.5,50.8); parasol(16.0,50.8);
+    // Timber pergola lounge beside paddle court & pavilion
+    B(mats.stone,-5.6,.05,31.2,4.6,.08,4.2);
+    [[-1.8,-1.6],[1.8,-1.6],[-1.8,1.6],[1.8,1.6]].forEach(([dx,dz])=>B(mats.pergolaWood,-5.6+dx,.1,31.2+dz,.14,2.7,.14));
+    B(mats.pergolaWood,-5.6,2.78,29.6,4.0,.14,.12); B(mats.pergolaWood,-5.6,2.78,32.8,4.0,.14,.12);
+    for(let lz=29.8;lz<=32.6;lz+=0.45) B(mats.pergolaWood,-5.6,2.88,lz,4.1,.12,.06);
+    // Courtyard walkways linking outer promenade to building portals (never crossing pool lawn!)
+    flat(38.0,39.5,46.5,42.5,mats.pave,.04,1.6); flat(29.8,21,33.2,24.5,mats.pave,.04,1.6); flat(29.8,57.5,33.2,64,mats.pave,.04,1.6);
     B(mats.soil,12,.01,20.9,58,.04,1.2); B(mats.soil,12,.01,64.2,58,.04,1.2);
     for(let x=-18;x<46;x+=1.35){B(mats.hedge,x,0,20.9,1.45,1.1+rnd()*.14,.85);B(mats.hedge,x,0,64.2,1.45,1.1+rnd()*.14,.85);}
-    [[27,26,'cone'],[27,57,'cone'],[42,34,'cone'],[42,49,'cone'],[38,27,'pine'],[38,57,'pine'],[8,25],[8,59],[18,26],[18,58],[-4,25],[-4,58],[-28,31],[-28,51]].forEach(([x,z,k])=>tree(x,z,1.05,k));
-    [[23.2,37.8],[23.2,44.2],[28.6,37.8],[28.6,44.2],[34.4,37.8],[34.4,44.2],[12,32.6],[16,32.6],[12,49.4],[16,49.4],[5.2,24],[12,24],[5.2,60],[12,60]].forEach(([sx,sz],i)=>shrub(sx,sz,1.0,i%3));
-    // Bollard path lights + classic courtyard lamps & benches
+    // Specimen trees & shrubs framed cleanly outside the pool lawn
+    [[27,22.5,'cone'],[27,59.5,'cone'],[42,34,'cone'],[42,49,'cone'],[39,26,'pine'],[39,58,'pine'],[8,23],[8,60],[18,23],[18,60],[-4,23],[-4,60],[-28,31],[-28,51]].forEach(([x,z,k])=>tree(x,z,1.05,k));
+    [[35.5,37.8],[35.5,44.2],[35.5,33.0],[35.5,49.0],[5.2,22.5],[12,22.5],[5.2,60.5],[12,60.5]].forEach(([sx,sz],i)=>shrub(sx,sz,1.0,i%3));
+    // Bollard path lights + classic courtyard lamps & benches outside pool lawn
     const glampG=new THREE.CylinderGeometry(.055,.065,1,10); glampG.translate(0,.5,0);
-    [[24,38.8],[24,43.2],[29.3,30],[29.3,55],[33.7,30],[33.7,55]].forEach(([x,z])=>{put(glampG,mats.metal,x,0,z,0,1,3.4,1);B(mats.lamp,x,3.35,z,.3,.26,.3);});
-    [[25.5,39.2],[28,42.8],[33.5,35],[33.5,47],[29.5,24],[29.5,60]].forEach(([bx,bz])=>{put(glampG,mats.metal,bx,.06,bz,0,1,.85,1);B(mats.lamp,bx,.92,bz,.11,.12,.11);});
-    bench(26,38.3,0); bench(26,43.7,Math.PI); bench(34.2,47,Math.PI/2); bench(28.8,47,-Math.PI/2);
+    [[35.5,38.8],[35.5,43.2],[29.3,23.5],[29.3,58.5],[33.7,23.5],[33.7,58.5]].forEach(([x,z])=>{put(glampG,mats.metal,x,0,z,0,1,3.4,1);B(mats.lamp,x,3.35,z,.3,.26,.3);});
+    [[36.5,39.2],[36.5,42.8],[33.5,27],[33.5,55],[29.5,22],[29.5,61]].forEach(([bx,bz])=>{put(glampG,mats.metal,bx,.04,bz,0,1,.85,1);B(mats.lamp,bx,.90,bz,.11,.12,.11);});
+    bench(36.2,37.0,Math.PI/2); bench(36.2,45.0,Math.PI/2); bench(34.2,58,-Math.PI/2); bench(28.8,24,Math.PI/2);
     // Flush both standard instanced bins and custom-matrix branch bins
     bins.forEach(entry=>{
       if(entry.listMat){
