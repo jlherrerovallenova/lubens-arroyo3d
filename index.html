@@ -5,10 +5,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: same system as Lubens Farnesio — full-height 3D stage with floating dark controls and a sun dock, 440px sheet panel on the right */
-:root{--paper:#F1F2EF;--sheet:#FBFBF9;--ink:#1C2426;--ink-2:#56605F;--ink-3:#8C9593;--rule:#DADDD8;--oak:#B57D45;--oak-soft:#EBD9C2;--free:#2E8A58;--free-soft:#D7EBDD;--d2:#0088FF;--d2-soft:#DCEEFF;--d3:#10B981;--d3-soft:#D1FAE5;--taken:#9AA2A2;--sun:#E8962E;--sun-soft:#FBE7C9;--tag:#1C3557;--up:#A9473C;--down:#2E6F96;
+:root{--paper:#F1F2EF;--sheet:#FBFBF9;--ink:#1C2426;--ink-2:#56605F;--ink-3:#8C9593;--rule:#DADDD8;--oak:#B57D45;--oak-soft:#EBD9C2;--free:#2E8A58;--free-soft:#D7EBDD;--d2:#0066FF;--d2-soft:#3B9EFF;--d3:#059669;--d3-soft:#1FD18B;--taken:#9AA2A2;--sun:#E8962E;--sun-soft:#FBE7C9;--tag:#1C3557;--up:#A9473C;--down:#2E6F96;
 --display:"Archivo","Arial Narrow",Arial,sans-serif;--body:"Instrument Sans","Helvetica Neue",Arial,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;--panel-w:440px}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--paper:#111617;--sheet:#171D1E;--ink:#E5E8E5;--ink-2:#A8B0AE;--ink-3:#6F7977;--rule:#2A3233;--oak:#D39A5E;--oak-soft:#3A2E22;--free:#5CC489;--free-soft:#1C3527;--d2:#38BDF8;--d2-soft:#0C2E4E;--d3:#34D399;--d3-soft:#064E3B;--taken:#69726F;--sun:#F2A84A;--sun-soft:#3B2C17;--tag:#2B4D7A;--up:#E07A6E;--down:#6FB2DA;color-scheme:dark}}
-:root[data-theme="dark"]{--paper:#111617;--sheet:#171D1E;--ink:#E5E8E5;--ink-2:#A8B0AE;--ink-3:#6F7977;--rule:#2A3233;--oak:#D39A5E;--oak-soft:#3A2E22;--free:#5CC489;--free-soft:#1C3527;--d2:#38BDF8;--d2-soft:#0C2E4E;--d3:#34D399;--d3-soft:#064E3B;--taken:#69726F;--sun:#F2A84A;--sun-soft:#3B2C17;--tag:#2B4D7A;--up:#E07A6E;--down:#6FB2DA;color-scheme:dark}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--paper:#111617;--sheet:#171D1E;--ink:#E5E8E5;--ink-2:#A8B0AE;--ink-3:#6F7977;--rule:#2A3233;--oak:#D39A5E;--oak-soft:#3A2E22;--free:#5CC489;--free-soft:#1C3527;--d2:#38BDF8;--d2-soft:#1D7AFC;--d3:#34D399;--d3-soft:#059669;--taken:#69726F;--sun:#F2A84A;--sun-soft:#3B2C17;--tag:#2B4D7A;--up:#E07A6E;--down:#6FB2DA;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#111617;--sheet:#171D1E;--ink:#E5E8E5;--ink-2:#A8B0AE;--ink-3:#6F7977;--rule:#2A3233;--oak:#D39A5E;--oak-soft:#3A2E22;--free:#5CC489;--free-soft:#1C3527;--d2:#38BDF8;--d2-soft:#1D7AFC;--d3:#34D399;--d3-soft:#059669;--taken:#69726F;--sun:#F2A84A;--sun-soft:#3B2C17;--tag:#2B4D7A;--up:#E07A6E;--down:#6FB2DA;color-scheme:dark}
 *,::before,::after{box-sizing:border-box}
 html,body{height:100%}
 body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:14px;overflow:hidden;margin:0}
@@ -18,8 +18,11 @@ button{font:inherit;color:inherit}
 .stage{position:relative;min-width:0;overflow:hidden;background:linear-gradient(#5E8FC4,#CFE0EE)}
 .stage.flat{background:var(--paper)}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.flatview{position:absolute;inset:0;padding:150px 76px 150px 16px;display:grid;place-items:center}
-.flatview svg{width:100%;height:100%;display:block}
+.flatview{position:absolute;inset:0;padding:64px 74px 10px 10px;display:grid;place-items:center;overflow:hidden;touch-action:none}
+.flatview svg{width:100%;height:100%;display:block;transform-origin:center center;transition:transform .08s ease-out}
+.fzoom{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;background:rgba(17,24,26,.82);border-radius:10px;padding:3px;gap:2px;z-index:4}
+.fzoom button{border:0;background:transparent;color:#E8EEF0;min-width:30px;height:28px;padding:0 8px;border-radius:7px;font:600 12px var(--mono);cursor:pointer}
+.fzoom button:hover{background:rgba(255,255,255,.16)}
 .scrim{position:absolute;left:0;right:0;top:0;height:170px;background:linear-gradient(rgba(8,14,18,.46),rgba(8,14,18,.18) 55%,rgba(8,14,18,0));pointer-events:none}
 .stage.flat .scrim{opacity:.0}
 .brand{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));color:#fff;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.45),0 0 22px rgba(10,20,30,.45)}
@@ -208,7 +211,7 @@ section.block h3{font-family:var(--display);font-stretch:112%;font-size:15px;fon
 .utag circle{fill:var(--tag);stroke:#fff;stroke-width:14}
 .utag text{fill:#fff;font-family:var(--display);font-weight:700}
 [hidden]{display:none!important}
-@media (max-width:980px){body{overflow:auto}.app{grid-template-columns:minmax(0,1fr);grid-template-rows:62vh auto;height:auto;min-height:100%}.panel{border-left:0;border-top:1px solid var(--rule);overflow:visible}.legend{display:none}.flatview{padding:120px 64px 16px 8px}}
+@media (max-width:980px){body{overflow:auto}.app{grid-template-columns:minmax(0,1fr);grid-template-rows:62vh auto;height:auto;min-height:100%}.panel{border-left:0;border-top:1px solid var(--rule);overflow:visible}.legend{display:none}.flatview{padding:76px 56px 10px 8px}}
 @media (max-width:560px){.app{grid-template-rows:68vh auto}.sliders{grid-template-columns:minmax(0,1fr)}.dock{padding:8px 10px 10px;gap:2px 10px;left:8px;right:8px}.dock .play{width:36px;height:36px}#rdSun{display:none}.tools{top:calc(58px + env(safe-area-inset-top,0px));right:10px}.tally{right:10px}.fcode{font-size:36px}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.facts div:nth-child(2){border-right:0}.facts div:nth-child(3){padding-left:0;border-top:1px solid var(--rule)}.facts div:nth-child(4){border-top:1px solid var(--rule)}.brand p{display:none}}
 .standalone .status-edit{display:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -217,11 +220,11 @@ section.block h3{font-family:var(--display);font-stretch:112%;font-size:15px;fon
 <div class="app">
   <div class="stage" id="stage">
     <canvas id="gl" aria-label="Maqueta 3D del edificio"></canvas>
-    <div class="flatview" id="flat" hidden><svg id="flatSvg" role="img" aria-label="Plano"></svg></div>
+    <div class="flatview" id="flat" hidden><svg id="flatSvg" role="img" aria-label="Plano"></svg><div class="fzoom" id="fzoom" aria-label="Zoom del plano"><button type="button" data-z="out" title="Alejar">−</button><button type="button" data-z="reset" title="Ajustar">100%</button><button type="button" data-z="in" title="Acercar">+</button></div></div>
     <div class="scrim"></div>
     <div class="brand"><h1>LUBENS</h1><div class="sub">Portales 9 a 16</div><p>A la venta: portales 9 a 12 · 70 viviendas disponibles · Valladolid</p></div>
     <button class="tally" id="tally" title="Ver solo las libres"><span class="dot"></span><b id="tallyN">140</b><span>libres de 140</span></button>
-    <div class="legend"><span><i style="background:#0088FF"></i>2 dorm</span><span><i style="background:#10B981"></i>3 dorm</span><span><i style="background:#ECEBE6"></i>No disponible / reservada</span><span><i style="background:#E8962E"></i>Seleccionada</span></div>
+    <div class="legend"><span><i style="background:#0066FF"></i>2 dorm</span><span><i style="background:#059669"></i>3 dorm</span><span><i style="background:#ECEBE6"></i>No disponible / reservada</span><span><i style="background:#E8962E"></i>Seleccionada</span></div>
     <div class="tools">
       <div class="seg" id="modeSeg" role="group" aria-label="Vista"><button data-m="3d" aria-pressed="true">3D</button><button data-m="plano" aria-pressed="false">Plano</button><button data-m="alzado" aria-pressed="false">Alzados</button></div>
       <div class="seg" id="dormSeg" role="group" aria-label="Dormitorios"><button data-d="" aria-pressed="true">Todos</button><button data-d="2" aria-pressed="false">2 dorm</button><button data-d="3" aria-pressed="false">3 dorm</button></div>
@@ -292,8 +295,8 @@ const st = id => {
   return 'disponible';
 };
 const isFree = u => st(u.id)==='disponible';
-const dormColor = d => +d===2 ? '#0088FF' : '#10B981';
-const dormColorHex = d => +d===2 ? 0x0088FF : 0x10B981;
+const dormColor = d => +d===2 ? '#0066FF' : '#059669';
+const dormColorHex = d => +d===2 ? 0x0066FF : 0x059669;
 const dormSoftVar = d => +d===2 ? 'var(--d2-soft)' : 'var(--d3-soft)';
 const dormVar = d => +d===2 ? 'var(--d2)' : 'var(--d3)';
 const priceOf = u => (EST[u.id] && EST[u.id].precio) ? EST[u.id].precio : u.list;
@@ -665,11 +668,55 @@ $('showSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); 
 const EKEYS=['A2','A3','A1','A4'];
 $('elevSeg').innerHTML = EKEYS.map(k=>`<button data-k="${k}">${D.elev[k].name}</button>`).join('');
 $('elevSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; curElev=b.dataset.k; refreshStage(); });
+let flatZoom = 1, flatPanX = 0, flatPanY = 0;
+function applyFlatTransform(){
+  const svg = $('flatSvg');
+  if(!svg) return;
+  svg.style.transform = flatZoom === 1 && flatPanX === 0 && flatPanY === 0
+    ? ''
+    : `translate(${flatPanX}px, ${flatPanY}px) scale(${flatZoom})`;
+  const rst = $('fzoom')?.querySelector('[data-z="reset"]');
+  if(rst) rst.textContent = Math.round(flatZoom * 100) + '%';
+}
+function resetFlatTransform(){ flatZoom = 1; flatPanX = 0; flatPanY = 0; applyFlatTransform(); }
+$('fzoom')?.addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  const act = b.dataset.z;
+  if(act === 'reset'){ resetFlatTransform(); return; }
+  flatZoom = Math.max(1, Math.min(4, +(flatZoom * (act === 'in' ? 1.3 : 1/1.3)).toFixed(2)));
+  if(flatZoom === 1){ flatPanX = 0; flatPanY = 0; }
+  applyFlatTransform();
+});
+$('flat')?.addEventListener('wheel', e => {
+  if(mode !== 'plano') return;
+  e.preventDefault();
+  const factor = e.deltaY < 0 ? 1.15 : 1/1.15;
+  flatZoom = Math.max(1, Math.min(4, +(flatZoom * factor).toFixed(2)));
+  if(flatZoom === 1){ flatPanX = 0; flatPanY = 0; }
+  applyFlatTransform();
+}, { passive: false });
+let flatDrag = null;
+$('flat')?.addEventListener('pointerdown', e => {
+  if(mode !== 'plano' || flatZoom <= 1 || e.target.closest('#fzoom')) return;
+  flatDrag = { sx: e.clientX, sy: e.clientY, px: flatPanX, py: flatPanY, moved: false };
+});
+window.addEventListener('pointermove', e => {
+  if(!flatDrag) return;
+  const dx = e.clientX - flatDrag.sx, dy = e.clientY - flatDrag.sy;
+  if(Math.hypot(dx, dy) > 4) flatDrag.moved = true;
+  if(flatDrag.moved){ flatPanX = flatDrag.px + dx; flatPanY = flatDrag.py + dy; applyFlatTransform(); }
+});
+window.addEventListener('pointerup', () => {
+  if(flatDrag && flatDrag.moved){ window.__skipFlatClick = true; setTimeout(() => { window.__skipFlatClick = false; }, 0); }
+  flatDrag = null;
+});
 function setMode(m){
   mode = m; [...$('modeSeg').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===m));
   $('stage').classList.toggle('flat', m!=='3d');
   $('gl').hidden = m!=='3d'; $('flat').hidden = m==='3d'; $('tags').hidden = m!=='3d';
   $('showSeg').hidden = m!=='3d'; $('elevSeg').hidden = m!=='alzado'; levelsEl.hidden = m==='alzado';
+  if($('fzoom')) $('fzoom').hidden = m!=='plano';
+  resetFlatTransform();
   renderLevels(); refreshStage();
 }
 function refreshStage(){
@@ -679,15 +726,15 @@ function refreshStage(){
 }
 function renderFlatPlan(){
   const f = level||1, us = UNITS.filter(u=>u.floor===f);
-  let s = `<path d="${PATHS.fur}" stroke="var(--rule)" stroke-width="3" fill="none"/>`;
+  let s = `<path d="${PATHS.fur}" stroke="rgba(28,36,38,0.34)" stroke-width="3" fill="none"/>`;
   for(const u of us){ const sel=u.id===selId, fr=isFree(u), dim=filtersOn()&&!passes(u);
-    s += `<path class="pu" data-id="${u.id}" d="${shapeD(foot(u))}" fill="${sel?'var(--sun-soft)':fr?dormSoftVar(u.dorm):'var(--paper)'}" fill-opacity="${dim?.35:1}" stroke="${sel?'var(--sun)':'var(--sheet)'}" stroke-width="${sel?30:14}" fill-rule="evenodd" style="cursor:pointer"><title>${u.id} · ${u.tipo} · ${fmt(u.util)} m² · ${SLABEL[st(u.id)].toLowerCase()}</title></path>`; }
-  s += `<path d="${PATHS.carp}" stroke="#8FB0BC" stroke-width="4" fill="none" pointer-events="none"/><path d="${PATHS.walls}" stroke="var(--ink)" stroke-width="7" fill="none" pointer-events="none"/>`;
+    s += `<path class="pu" data-id="${u.id}" d="${shapeD(foot(u))}" fill="${sel?'var(--sun-soft)':fr?dormSoftVar(u.dorm):'var(--paper)'}" fill-opacity="${dim?.28:1}" stroke="${sel?'var(--sun)':'var(--sheet)'}" stroke-width="${sel?30:14}" fill-rule="evenodd" style="cursor:pointer"><title>${u.id} · ${u.tipo} · ${fmt(u.util)} m² · ${SLABEL[st(u.id)].toLowerCase()}</title></path>`; }
+  s += `<path d="${PATHS.carp}" stroke="#6C99AA" stroke-width="4.5" fill="none" pointer-events="none"/><path d="${PATHS.walls}" stroke="var(--ink)" stroke-width="8" fill="none" pointer-events="none"/>`;
   for(const u of us) s += `<g class="utag" pointer-events="none"><circle cx="${u.lx}" cy="${u.ly}" r="105"/><text x="${u.lx}" y="${u.ly}" text-anchor="middle" dominant-baseline="central" font-size="125">${u.letter}</text></g>`;
   for(const [p,[x,y]] of Object.entries(D.portals)) s += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Mono,monospace" font-size="105" fill="var(--ink-3)" pointer-events="none">P${+p}</text>`;
   s += `<g transform="translate(1000 2900) rotate(${-NORTH})" pointer-events="none"><circle r="260" fill="var(--sheet)" stroke="var(--ink)" stroke-width="8"/><path d="M0 -220L78 130L0 65L-78 130Z" fill="var(--ink)"/></g><text x="${1000-Math.sin(NORTH*Math.PI/180)*380}" y="${2900-Math.cos(NORTH*Math.PI/180)*380+60}" text-anchor="middle" font-size="180" font-family="IBM Plex Mono,monospace" fill="var(--ink)" pointer-events="none">N</text>`;
   s += `<text x="2600" y="4300" text-anchor="middle" font-family="Archivo,sans-serif" font-size="260" font-weight="700" fill="var(--ink-3)" opacity=".5" pointer-events="none">PLANTA ${FNAME[f].toUpperCase()}</text>`;
-  const svg=$('flatSvg'); svg.setAttribute('viewBox','-150 -150 7100 9100'); svg.setAttribute('preserveAspectRatio','xMidYMid meet'); svg.innerHTML=s;
+  const svg=$('flatSvg'); svg.setAttribute('viewBox','0 40 6650 8380'); svg.setAttribute('preserveAspectRatio','xMidYMid meet'); svg.innerHTML=s;
 }
 function renderFlatElev(){
   [...$('elevSeg').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===curElev));
@@ -696,14 +743,14 @@ function renderFlatElev(){
   const list = [...e.units].sort((a,b)=>(b.x1-b.x0)-(a.x1-a.x0));
   for(const eu of list) for(const f of FLOORS){
     const u = UNITS.find(x=>x.k===eu.k && x.floor===f); const y1=eu.yb-e.pitch*(f-1), y0=y1-e.pitch, x0=eu.x0+3, w=eu.x1-eu.x0-6, h=e.pitch-6, sel=u.id===selId, fr=isFree(u), dim=filtersOn()&&!passes(u);
-    s += `<g class="pu" data-id="${u.id}" style="cursor:pointer"><rect x="${x0}" y="${y0+3}" width="${w}" height="${h}" fill="${sel?'#E8962E':fr?dormColor(u.dorm):'#FFFFFF'}" fill-opacity="${dim?.08:sel?.75:fr?.45:.35}" stroke="${sel?'#E8962E':'#FFFFFF'}" stroke-width="${sel?6:2}"><title>${u.id} · ${u.tipo} · ${SLABEL[st(u.id)].toLowerCase()}${priceOf(u)?' · '+eur(priceOf(u)):''}</title></rect>`;
+    s += `<g class="pu" data-id="${u.id}" style="cursor:pointer"><rect x="${x0}" y="${y0+3}" width="${w}" height="${h}" fill="${sel?'#E8962E':fr?dormColor(u.dorm):'#FFFFFF'}" fill-opacity="${dim?.08:sel?.82:fr?.65:.35}" stroke="${sel?'#E8962E':'#FFFFFF'}" stroke-width="${sel?6:2}"><title>${u.id} · ${u.tipo} · ${SLABEL[st(u.id)].toLowerCase()}${priceOf(u)?' · '+eur(priceOf(u)):''}</title></rect>`;
     let vx=eu.x0; for(const o of e.units){ if(o!==eu && (o.x1-o.x0)<(eu.x1-eu.x0) && o.x0<=vx+30 && o.x1>vx) vx=Math.max(vx,o.x1); }
     if(eu.x1-vx>130) s += `<g class="utag" pointer-events="none"><circle cx="${vx+27}" cy="${y0+3+h/2}" r="17" style="stroke-width:3"/><text x="${vx+27}" y="${y0+3+h/2}" text-anchor="middle" dominant-baseline="central" font-size="19">${u.letter}</text></g><text x="${vx+52}" y="${y0+3+h/2}" dominant-baseline="central" font-size="17" font-family="IBM Plex Mono,monospace" fill="#1C2426" paint-order="stroke" stroke="#fff" stroke-width="4" pointer-events="none">${u.id}</text>`;
     s += `</g>`;
   }
   const svg=$('flatSvg'); svg.setAttribute('viewBox',`0 0 ${e.w} ${e.h}`); svg.innerHTML=s;
 }
-$('flatSvg').addEventListener('click', e=>{ const g=e.target.closest('.pu'); if(g) select(g.dataset.id); });
+$('flatSvg').addEventListener('click', e=>{ if(window.__skipFlatClick) return; const g=e.target.closest('.pu'); if(g) select(g.dataset.id); });
 
 // ---------- 3D ----------
 let three = null;
@@ -937,7 +984,7 @@ function update3D(){
   for(const m of three.unitMeshes){
     const u=byId[m.userData.id], sel=u.id===selId, fr=isFree(u), dim=filtersOn()&&!passes(u), isCut=(u.floor===cut && cut<6);
     m.material.color.setHex(sel?0xE8962E:fr?dormColorHex(u.dorm):0xB5B3AA);
-    m.material.opacity = isCut ? (sel ? .35 : .14) : sel ? .55 : dim ? .12 : fr ? .32 : .18;
+    m.material.opacity = isCut ? (sel ? .72 : .55) : sel ? .75 : dim ? .12 : fr ? .62 : .20;
     m.visible = sel || (show==='libres' ? fr : true);
     m.scale.y = isCut ? 0.06 : 1;
   }
