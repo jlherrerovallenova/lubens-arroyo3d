@@ -18,8 +18,8 @@ button{font:inherit;color:inherit}
 .stage{position:relative;min-width:0;overflow:hidden;background:linear-gradient(#5E8FC4,#CFE0EE)}
 .stage.flat{background:var(--paper)}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
-.flatview{position:absolute;inset:0;padding:64px 74px 10px 10px;display:grid;place-items:center;overflow:hidden;touch-action:none}
-.flatview svg{width:100%;height:100%;display:block;transform-origin:center center;transition:transform .08s ease-out}
+.flatview{position:absolute;inset:0;padding:128px 76px 22px 16px;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);place-items:center;overflow:hidden;touch-action:none}
+.flatview svg{width:100%;height:100%;max-width:100%;max-height:100%;display:block;transform-origin:center center;transition:transform .08s ease-out}
 .fzoom{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;background:rgba(17,24,26,.82);border-radius:10px;padding:3px;gap:2px;z-index:4}
 .fzoom button{border:0;background:transparent;color:#E8EEF0;min-width:30px;height:28px;padding:0 8px;border-radius:7px;font:600 12px var(--mono);cursor:pointer}
 .fzoom button:hover{background:rgba(255,255,255,.16)}
@@ -211,7 +211,7 @@ section.block h3{font-family:var(--display);font-stretch:112%;font-size:15px;fon
 .utag circle{fill:var(--tag);stroke:#fff;stroke-width:14}
 .utag text{fill:#fff;font-family:var(--display);font-weight:700}
 [hidden]{display:none!important}
-@media (max-width:980px){body{overflow:auto}.app{grid-template-columns:minmax(0,1fr);grid-template-rows:62vh auto;height:auto;min-height:100%}.panel{border-left:0;border-top:1px solid var(--rule);overflow:visible}.legend{display:none}.flatview{padding:76px 56px 10px 8px}}
+@media (max-width:980px){body{overflow:auto}.app{grid-template-columns:minmax(0,1fr);grid-template-rows:62vh auto;height:auto;min-height:100%}.panel{border-left:0;border-top:1px solid var(--rule);overflow:visible}.legend{display:none}.flatview{padding:108px 58px 16px 10px}}
 @media (max-width:560px){.app{grid-template-rows:68vh auto}.sliders{grid-template-columns:minmax(0,1fr)}.dock{padding:8px 10px 10px;gap:2px 10px;left:8px;right:8px}.dock .play{width:36px;height:36px}#rdSun{display:none}.tools{top:calc(58px + env(safe-area-inset-top,0px));right:10px}.tally{right:10px}.fcode{font-size:36px}.facts{grid-template-columns:repeat(2,minmax(0,1fr))}.facts div:nth-child(2){border-right:0}.facts div:nth-child(3){padding-left:0;border-top:1px solid var(--rule)}.facts div:nth-child(4){border-top:1px solid var(--rule)}.brand p{display:none}}
 .standalone .status-edit{display:none}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -734,7 +734,7 @@ function renderFlatPlan(){
   for(const [p,[x,y]] of Object.entries(D.portals)) s += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-family="IBM Plex Mono,monospace" font-size="105" fill="var(--ink-3)" pointer-events="none">P${+p}</text>`;
   s += `<g transform="translate(1000 2900) rotate(${-NORTH})" pointer-events="none"><circle r="260" fill="var(--sheet)" stroke="var(--ink)" stroke-width="8"/><path d="M0 -220L78 130L0 65L-78 130Z" fill="var(--ink)"/></g><text x="${1000-Math.sin(NORTH*Math.PI/180)*380}" y="${2900-Math.cos(NORTH*Math.PI/180)*380+60}" text-anchor="middle" font-size="180" font-family="IBM Plex Mono,monospace" fill="var(--ink)" pointer-events="none">N</text>`;
   s += `<text x="2600" y="4300" text-anchor="middle" font-family="Archivo,sans-serif" font-size="260" font-weight="700" fill="var(--ink-3)" opacity=".5" pointer-events="none">PLANTA ${FNAME[f].toUpperCase()}</text>`;
-  const svg=$('flatSvg'); svg.setAttribute('viewBox','0 40 6650 8380'); svg.setAttribute('preserveAspectRatio','xMidYMid meet'); svg.innerHTML=s;
+  const svg=$('flatSvg'); svg.setAttribute('viewBox','-60 -40 6780 8540'); svg.setAttribute('preserveAspectRatio','xMidYMid meet'); svg.innerHTML=s;
 }
 function renderFlatElev(){
   [...$('elevSeg').children].forEach(x=>x.setAttribute('aria-pressed',x.dataset.k===curElev));
