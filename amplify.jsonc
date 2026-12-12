@@ -1,0 +1,12 @@
+{
+  "name": "lubens-arroyo3d",
+  "env": {
+    "production": {},
+    "preview": {}
+  },
+  "deploy": {
+    "install": "true",
+    "build": "mkdir -p dist && cp index.html dist/",
+    "output_directory": "dist"
+  }
+}
