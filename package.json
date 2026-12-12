@@ -1,0 +1,18 @@
+{
+  "name": "lubens-arroyo3d",
+  "version": "1.0.0",
+  "description": "Web de una sola página con el modelo 3D del edificio (fachadas con los alzados del proyecto, cubierta en mansarda, entorno de calles), plano de disponibilidad, alzados, fichas de vivienda con plano comercial, análisis de soleamiento y comparador.",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@aws-amplifygen3/backend-client-js": "^1.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}
