@@ -883,7 +883,7 @@ function init3D(){
   const canvas=$('gl');
   const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
   renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1)); renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.06;
+  renderer.outputEncoding=THREE.sRGBEncoding; renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.08;
   const scene=new THREE.Scene(); scene.fog=new THREE.FogExp2(0xD8E7F2,0.0022);
   const cam=new THREE.PerspectiveCamera(38,1,0.8,2400);
   const ctr=new THREE.OrbitControls(cam,canvas); ctr.enableDamping=true; ctr.dampingFactor=0.07; ctr.maxPolarAngle=Math.PI*0.482; ctr.minDistance=10; ctr.maxDistance=310;
@@ -927,10 +927,10 @@ function init3D(){
     })
   );
   scene.add(skyDome);
-  const hemi=new THREE.HemisphereLight(0xEAF3FF,0x7E8778,0.68); scene.add(hemi);
-  const fillLight=new THREE.DirectionalLight(0xBFD8F2,0.28); fillLight.position.set(-120,75,-110); scene.add(fillLight);
-  const sun=new THREE.DirectionalLight(0xFFF1D6,1.28); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
-  Object.assign(sun.shadow.camera,{left:-105,right:105,top:105,bottom:-105,near:10,far:480}); if(renderer.capabilities.maxTextureSize>=8192) sun.shadow.mapSize.set(4096,4096); sun.shadow.bias=-0.00045; sun.shadow.normalBias=0.02;
+  const hemi=new THREE.HemisphereLight(0xEAF4FF,0x6F796A,0.72); scene.add(hemi);
+  const fillLight=new THREE.DirectionalLight(0xB8D4F0,0.34); fillLight.position.set(-120,75,-110); scene.add(fillLight);
+  const sun=new THREE.DirectionalLight(0xFFF1D6,1.32); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048);
+  Object.assign(sun.shadow.camera,{left:-105,right:105,top:105,bottom:-105,near:10,far:480}); if(renderer.capabilities.maxTextureSize>=8192) sun.shadow.mapSize.set(4096,4096); sun.shadow.bias=-0.00035; sun.shadow.normalBias=0.025; sun.shadow.radius=2.0;
   scene.add(sun); scene.add(sun.target); sun.target.position.copy(C0);
   const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
   const plane=(w,h,c,x,z,y=0)=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat(c,1)); m.rotation.x=-Math.PI/2; m.position.set(x,y,z); m.receiveShadow=true; scene.add(m); return m; };
@@ -1227,73 +1227,181 @@ function init3D(){
     parkX(RS[0]+1.1,-64,RE[0]-12,Math.PI/2); parkX(RS[1]-1.1,-64,RE[0]-12,-Math.PI/2); parkX(RS[0]+1.1,RE[1]+12,165,Math.PI/2); parkX(RS[1]-1.1,RE[1]+12,165,-Math.PI/2);
     parkZ(RE[0]+1.1,RN[1]+10,RS[0]-10,0); parkZ(RE[1]-1.1,RN[1]+10,RS[0]-10,Math.PI);
     car(RE[0]-9.5,(RN[0]+RN[1])/2+1.6,Math.PI/2); car((RE[0]+RE[1])/2-1.6,RS[0]-9.5,0);
-    // ---- Real-world surrounding blocks faithful to aerial view (Arroyo de la Encomienda) ----
-    const ctxFacadeTex=(wallHex,trimHex,shutterHex)=>{
-      return tex(512,512,(g,w,h)=>{
+    // ---- High-detail surrounding blocks: architectural textures + bump maps, 3D balconies, floor cornices, shopfront piers & tiled/zinc hipped roofs ----
+    const ctxFacadeTex=(wallHex,trimHex,shutterHex,isBrick)=>{
+      return tex(1024,1024,(g,w,h)=>{
         g.fillStyle=wallHex; g.fillRect(0,0,w,h);
-        g.fillStyle='rgba(0,0,0,0.04)'; for(let y=0;y<h;y+=7) g.fillRect(0,y,w,1);
+        // Brick courses or SATE plaster joint texture
+        if(isBrick){
+          for(let y=0;y<h;y+=16){
+            g.fillStyle='rgba(255,248,240,0.09)'; g.fillRect(0,y,w,2);
+            g.fillStyle='rgba(0,0,0,0.06)'; g.fillRect(0,y+2,w,1.5);
+            const off=((y/16)%2)*24;
+            for(let x=off;x<w;x+=48) g.fillRect(x,y,1.5,16);
+          }
+        } else {
+          for(let y=0;y<h;y+=16){ g.fillStyle='rgba(0,0,0,0.025)'; g.fillRect(0,y,w,1.5); }
+          for(let i=0;i<18000;i++){ const v=rnd(); g.fillStyle=v<.5?'rgba(0,0,0,0.03)':'rgba(255,255,255,0.035)'; g.fillRect(rnd()*w,rnd()*h,2,2); }
+        }
         const cols=4, rows=4, cw=w/cols, rh=h/rows;
         for(let r=0;r<rows;r++){
-          g.fillStyle=trimHex; g.fillRect(0,r*rh,w,6);
+          // crisp slab cornice shadow line
+          g.fillStyle=trimHex; g.fillRect(0,r*rh,w,10);
+          g.fillStyle='rgba(15,20,24,0.16)'; g.fillRect(0,r*rh+10,w,4);
           for(let c=0;c<cols;c++){
-            const x=c*cw+18, y=r*rh+22, ww=cw-36, wh=rh-44;
-            g.fillStyle='rgba(26,32,36,0.32)'; g.fillRect(x-3,y-3,ww+6,wh+6);
-            g.fillStyle='#283035'; g.fillRect(x,y,ww,wh);
+            const x=c*cw+32, y=r*rh+42, ww=cw-64, wh=rh-78, isDoor=(c===1||c===2);
+            // recessed reveal shadow + stone jambs
+            g.fillStyle='rgba(18,24,28,0.42)'; g.fillRect(x-6,y-6,ww+12,wh+10);
+            g.fillStyle='#242C31'; g.fillRect(x,y,ww,wh+(isDoor?18:0));
             const wg=g.createLinearGradient(x,y,x,y+wh);
-            wg.addColorStop(0,'#7DA3BD'); wg.addColorStop(0.55,'#4B6577'); wg.addColorStop(1,'#293842');
-            g.fillStyle=wg; g.fillRect(x+4,y+4,ww-8,wh-8);
-            g.fillStyle='#283035'; g.fillRect(x+ww/2-2,y+4,4,wh-8);
-            if(rnd()<.48){ g.fillStyle=shutterHex; g.fillRect(x+4,y+4,ww-8,(wh-8)*(.25+rnd()*.35)); }
-            g.fillStyle=trimHex; g.fillRect(x-4,y+wh,ww+8,6);
+            wg.addColorStop(0,'#8EB6D1'); wg.addColorStop(0.5,'#4B677B'); wg.addColorStop(1,'#22313B');
+            g.fillStyle=wg; g.fillRect(x+6,y+6,ww-12,(wh+(isDoor?18:0))-12);
+            // subtle warm interior room light/curtain hint on occasional apartments
+            if(rnd()<.28){
+              const ig=g.createRadialGradient(x+ww*.5,y+wh*.6,4,x+ww*.5,y+wh*.6,ww*.6);
+              ig.addColorStop(0,'rgba(255,228,178,0.22)'); ig.addColorStop(1,'rgba(0,0,0,0)');
+              g.fillStyle=ig; g.fillRect(x+6,y+6,ww-12,wh-12);
+            }
+            // aluminium center mullion + horizontal transom
+            g.fillStyle='#242C31'; g.fillRect(x+ww/2-3,y+6,6,(wh+(isDoor?18:0))-12);
+            g.fillRect(x+6,y+wh*.32,ww-12,4);
+            // half-drawn Venetian blind / exterior shutter box
+            g.fillStyle=trimHex; g.fillRect(x-2,y-10,ww+4,12);
+            if(rnd()<.52){ g.fillStyle=shutterHex; g.fillRect(x+6,y+6,ww-12,(wh-12)*(.22+rnd()*.38)); }
+            if(!isDoor){ g.fillStyle=trimHex; g.fillRect(x-6,y+wh,ww+12,8); }
           }
         }
       });
     };
+    const ctxBumpT=tex(512,512,(g,w,h)=>{
+      g.fillStyle='#C8C8C8'; g.fillRect(0,0,w,h);
+      const cols=4, rows=4, cw=w/cols, rh=h/rows;
+      for(let r=0;r<rows;r++){
+        g.fillStyle='#FFFFFF'; g.fillRect(0,r*rh,w,5);
+        for(let c=0;c<cols;c++){
+          const x=c*cw+16, y=r*rh+21, ww=cw-32, wh=rh-39;
+          g.fillStyle='#3A3A3A'; g.fillRect(x,y,ww,wh);
+        }
+      }
+    },null,false);
+    // Crisp roof surface textures (standing-seam zinc vs Mediterranean clay tiles)
+    const zincRoofT=tex(512,512,(g,w,h)=>{
+      g.fillStyle='#565C63'; g.fillRect(0,0,w,h);
+      for(let x=0;x<w;x+=24){ g.fillStyle='rgba(255,255,255,0.12)'; g.fillRect(x,0,2,h); g.fillStyle='rgba(15,18,22,0.34)'; g.fillRect(x+2,0,2,h); }
+      for(let i=0;i<9000;i++){ g.fillStyle=rnd()<.5?'rgba(255,255,255,0.035)':'rgba(0,0,0,0.04)'; g.fillRect(rnd()*w,rnd()*h,2,3); }
+    });
+    const zincRoofBump=tex(256,256,(g,w,h)=>{
+      g.fillStyle='#787878'; g.fillRect(0,0,w,h);
+      for(let x=0;x<w;x+=12){ g.fillStyle='#DCDCDC'; g.fillRect(x,0,2,h); g.fillStyle='#484848'; g.fillRect(x+2,0,1,h); }
+    },null,false);
+    const tileRoofTex=(base,dark,light)=>tex(512,512,(g,w,h)=>{
+      g.fillStyle=base; g.fillRect(0,0,w,h);
+      const cols=16, rows=16, cw=w/cols, rh=h/rows;
+      for(let r=0;r<rows;r++){
+        for(let c=0;c<cols;c++){
+          const x=c*cw, y=r*rh;
+          g.fillStyle=rnd()<.4?dark:rnd()<.7?base:light; g.fillRect(x+1,y+1,cw-2,rh-2);
+          g.fillStyle='rgba(20,10,6,0.28)'; g.fillRect(x,y+rh-3,cw,3);
+          g.fillStyle='rgba(255,235,215,0.12)'; g.fillRect(x,y,2,rh);
+        }
+      }
+    });
+    const tileRoofBump=tex(256,256,(g,w,h)=>{
+      g.fillStyle='#808080'; g.fillRect(0,0,w,h);
+      for(let y=0;y<h;y+=16){ g.fillStyle='#282828'; g.fillRect(0,y+14,w,2); }
+      for(let x=0;x<w;x+=16){ g.fillStyle='#D0D0D0'; g.fillRect(x,0,4,h); g.fillStyle='#555555'; g.fillRect(x+4,0,2,h); }
+    },null,false);
     const ctxTex={
-      lubens:ctxFacadeTex('#ECEAE4','#D7D4CB','rgba(235,233,228,0.55)'),
-      slate:ctxFacadeTex('#C8CDD1','#ECEEF0','rgba(215,220,225,0.5)'),
-      terra:ctxFacadeTex('#AC5D47','#8A4735','rgba(220,198,184,0.55)'),
-      groove:ctxFacadeTex('#C69F79','#A9825E','rgba(225,212,195,0.5)'),
-      cream:ctxFacadeTex('#E7DEC9','#CFC3AA','rgba(232,226,214,0.55)')
+      lubens:ctxFacadeTex('#ECEAE4','#D7D4CB','rgba(235,233,228,0.62)',false),
+      slate:ctxFacadeTex('#C3C9CE','#ECEEF0','rgba(215,220,225,0.58)',false),
+      terra:ctxFacadeTex('#AA5B45','#824231','rgba(220,198,184,0.6)',true),
+      groove:ctxFacadeTex('#C49B74','#A47D59','rgba(225,212,195,0.58)',true),
+      cream:ctxFacadeTex('#E6DDC7','#CABEA3','rgba(232,226,214,0.6)',true)
     };
     const roofMats={
-      zinc:M({color:0x4B5156,roughness:.72,metalness:.22}),
-      terra:M({color:0x9D543D,roughness:.84}),
-      brown:M({color:0x7B5642,roughness:.85})
+      zinc:M({map:zincRoofT,bumpMap:zincRoofBump,bumpScale:.035,roughness:.36,metalness:.58,envMapIntensity:1.25}),
+      terra:M({map:tileRoofTex('#9C533D','#874532','#AC6149'),bumpMap:tileRoofBump,bumpScale:.04,roughness:.78,envMapIntensity:.28}),
+      brown:M({map:tileRoofTex('#7B5642','#684635','#8D654E'),bumpMap:tileRoofBump,bumpScale:.04,roughness:.8,envMapIntensity:.28})
     };
-    const plinthM=M({color:0x3C4146,roughness:.65});
-    const retailGlassM=new THREE.MeshPhysicalMaterial({color:0x273944,roughness:.08,metalness:.2,clearcoat:1,envMapIntensity:1.6});
-    const ctxParapetM=M({color:0xDEDBD2,roughness:.85});
-    // Helper: pitched hipped roof prism over rectangle (x0..x1, z0..z1) from y0 up by h
+    const plinthM=M({color:0x363B40,roughness:.62,metalness:.12});
+    const retailGlassM=new THREE.MeshPhysicalMaterial({color:0x20323D,roughness:.06,metalness:.18,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:2.0});
+    const ctxParapetM=M({color:0xE1DED6,roughness:.82});
+    const ctxBalcGlassM=new THREE.MeshPhysicalMaterial({color:0x7DA3BA,roughness:.08,metalness:.15,clearcoat:1,transparent:true,opacity:.46,depthWrite:false,envMapIntensity:1.8});
+    const ctxMatCache=new Map();
+    const getCtxWallMat=(style,rx,ry)=>{
+      const k=`${style}|${rx}|${ry}`;
+      if(ctxMatCache.has(k)) return ctxMatCache.get(k);
+      const ft=ctxTex[style||'terra'].clone(); ft.needsUpdate=true; ft.repeat.set(rx,ry);
+      const bm=ctxBumpT.clone(); bm.needsUpdate=true; bm.repeat.set(rx,ry);
+      const matW=M({map:ft,bumpMap:bm,bumpScale:.024,roughness:.8,envMapIntensity:.5});
+      ctxMatCache.set(k,matW);
+      return matW;
+    };
+    // Helper: pitched hipped roof prism over (x0..x1, z0..z1) with slope-aligned UVs + overhanging eaves fascia + ridge caps
     const hippedRoof=(x0,z0,x1,z1,y0,h,rm)=>{
-      const ov=0.45, ax0=x0-ov, az0=z0-ov, ax1=x1+ov, az1=z1+ov, w=ax1-ax0, d=az1-az0;
+      const ov=0.55, ax0=x0-ov, az0=z0-ov, ax1=x1+ov, az1=z1+ov, w=ax1-ax0, d=az1-az0;
       let rx0,rz0,rx1,rz1;
       if(w>=d){ const ins=d*0.44; rx0=ax0+ins; rx1=ax1-ins; rz0=rz1=(az0+az1)/2; }
       else { const ins=w*0.44; rz0=az0+ins; rz1=az1-ins; rx0=rx1=(ax0+ax1)/2; }
+      // Crisp projecting concrete eaves fascia band
+      B(ctxParapetM,(ax0+ax1)/2,y0-.28,(az0+az1)/2,w+.06,.34,d+.06);
       const pts=[
         [ax0,y0,az0],[rx1,y0+h,rz0],[ax1,y0,az0], [ax0,y0,az0],[rx0,y0+h,rz0],[rx1,y0+h,rz0],
         [ax1,y0,az0],[rx1,y0+h,rz1],[ax1,y0,az1], [ax1,y0,az0],[rx1,y0+h,rz0],[rx1,y0+h,rz1],
         [ax1,y0,az1],[rx0,y0+h,rz1],[ax0,y0,az1], [ax1,y0,az1],[rx1,y0+h,rz1],[rx0,y0+h,rz1],
         [ax0,y0,az1],[rx0,y0+h,rz0],[ax0,y0,az0], [ax0,y0,az1],[rx0,y0+h,rz1],[rx0,y0+h,rz0]
       ];
-      const pos=new Float32Array(pts.length*3); pts.forEach((p,i)=>{pos[i*3]=p[0];pos[i*3+1]=p[1];pos[i*3+2]=p[2];});
-      const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.computeVertexNormals();
+      const pos=new Float32Array(pts.length*3), uvs=new Float32Array(pts.length*2);
+      pts.forEach((p,i)=>{
+        pos[i*3]=p[0]; pos[i*3+1]=p[1]; pos[i*3+2]=p[2];
+        const isEW = i>=6 && i<12 || i>=18;
+        uvs[i*2] = (isEW ? p[2] : p[0]) / 4.2;
+        uvs[i*2+1] = (p[1]-y0) / 2.2;
+      });
+      const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.BufferAttribute(uvs,2)); g.computeVertexNormals();
       const o=new THREE.Mesh(g,rm); o.castShadow=o.receiveShadow=true; grp.add(o);
+      // Ridge beam & double chimney stacks
+      B(ctxParapetM,(rx0+rx1)/2,y0+h-.1,(rz0+rz1)/2,Math.max(.35,rx1-rx0),.22,Math.max(.35,rz1-rz0));
       const nCh=Math.max(2,Math.floor(Math.max(w,d)/18));
-      for(let i=0;i<nCh;i++){ const t=(i+0.5)/nCh; B(ctxParapetM,rx0+(rx1-rx0)*t,y0+h-0.4,rz0+(rz1-rz0)*t,.85,.9,.85); }
+      for(let i=0;i<nCh;i++){ const t=(i+0.5)/nCh; B(ctxParapetM,rx0+(rx1-rx0)*t,y0+h-.35,rz0+(rz1-rz0)*t,.95,1.05,.95); }
     };
     const ctxBlock=(x0,z0,x1,z1,h,style,roofStyle,retail)=>{
       const w=x1-x0, d=z1-z0, cx=(x0+x1)/2, cz=(z0+z1)/2, ph=3.2;
-      const ft=ctxTex[style||'terra'], rm=roofMats[roofStyle||'terra'];
-      const mk=(len,ht)=>{const t=ft.clone();t.needsUpdate=true;t.repeat.set(Math.max(1,Math.round(len/11)),Math.max(1,Math.round(ht/11)));return M({map:t,roughness:.84,envMapIntensity:.42});};
+      const rm=roofMats[roofStyle||'terra'];
+      const mk=(len,ht)=>getCtxWallMat(style,Math.max(1,Math.round(len/11)),Math.max(1,Math.round(ht/11)));
       if(retail!==false){
         const base=new THREE.Mesh(new THREE.BoxGeometry(w,ph,d),plinthM); base.position.set(cx,ph/2,cz); base.castShadow=base.receiveShadow=true; grp.add(base);
-        const gl=new THREE.Mesh(new THREE.BoxGeometry(w-.5,ph-.8,d+.06),retailGlassM); gl.position.set(cx,ph/2-.1,cz); grp.add(gl);
+        const gl=new THREE.Mesh(new THREE.BoxGeometry(w-.55,ph-.85,d-.55),retailGlassM); gl.position.set(cx,ph/2-.1,cz); grp.add(gl);
+        // Glazed shopfront projections + structural arcade piers
+        const glNS=new THREE.Mesh(new THREE.BoxGeometry(w-.8,ph-.85,d+.08),retailGlassM); glNS.position.set(cx,ph/2-.1,cz); grp.add(glNS);
+        const glEW=new THREE.Mesh(new THREE.BoxGeometry(w+.08,ph-.85,d-.8),retailGlassM); glEW.position.set(cx,ph/2-.1,cz); grp.add(glEW);
+        for(let px=x0+0.4;px<=x1-0.4;px+=Math.max(5.5,w/Math.max(2,Math.round(w/7)))){ B(plinthM,px,0,z0+.18,.55,ph,.48); B(plinthM,px,0,z1-.18,.55,ph,.48); }
+        for(let pz=z0+0.4;pz<=z1-0.4;pz+=Math.max(5.5,d/Math.max(2,Math.round(d/7)))){ B(plinthM,x0+.18,0,pz,.48,ph,.55); B(plinthM,x1-.18,0,pz,.48,ph,.55); }
       } else {
         const base=new THREE.Mesh(new THREE.BoxGeometry(w,ph,d),mk(w,ph)); base.position.set(cx,ph/2,cz); base.castShadow=base.receiveShadow=true; grp.add(base);
       }
       const uh=h-ph, mm=[mk(d,uh),mk(d,uh),rm,rm,mk(w,uh),mk(w,uh)];
       const o=new THREE.Mesh(new THREE.BoxGeometry(w,uh,d),mm); o.position.set(cx,ph+uh/2,cz); o.castShadow=o.receiveShadow=true; grp.add(o);
+      // 3D architectural floor slab cornices + protruding balconies with glass railings (real relief & shadows!)
+      const nFloors=Math.max(2,Math.round(uh/3.1)), fh=uh/nFloors;
+      for(let fl=0;fl<nFloors;fl++){
+        const fy=ph+fl*fh;
+        B(ctxParapetM,cx,fy-.08,cz,w+.22,.16,d+.22);
+        if(fl>=1){
+          if(w>=16){
+            for(let bx=x0+5.2;bx<=x1-5.2;bx+=9.5){
+              B(ctxParapetM,bx,fy,z0-.42,3.4,.16,.88); B(ctxBalcGlassM,bx,fy+.16,z0-.82,3.4,.92,.06);
+              B(ctxParapetM,bx,fy,z1+.42,3.4,.16,.88); B(ctxBalcGlassM,bx,fy+.16,z1+.82,3.4,.92,.06);
+            }
+          }
+          if(d>=16){
+            for(let bz=z0+5.2;bz<=z1-5.2;bz+=9.5){
+              B(ctxParapetM,x0-.42,fy,bz,.88,.16,3.4); B(ctxBalcGlassM,x0-.82,fy+.16,bz,.06,.92,3.4);
+              B(ctxParapetM,x1+.42,fy,bz,.88,.16,3.4); B(ctxBalcGlassM,x1+.82,fy+.16,bz,.06,.92,3.4);
+            }
+          }
+        }
+      }
       hippedRoof(x0,z0,x1,z1,h,2.8,rm);
     };
     // 1) LUBENS FASE 1 (Portales 1-8) sharing our central courtyard along C. Juan de la Cierva!
@@ -1404,19 +1512,71 @@ function init3D(){
   })();
   scene.add(SITE);
   const loader=new THREE.TextureLoader();
-  // ---- building: geometry exported from "Modelo 3D edificio.skp" (SketchUp), stored in D.skp as int16 centimetres, Y up ----
+  // ---- building: geometry exported from "Modelo 3D edificio.skp" with world-space triplanar UVs & PBR materials ----
   const SKP_BY=Object.fromEntries(D.skp.parts.map(p=>[p.name,p]));
   const b64i16=s=>{ const bin=atob(s), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return new Int16Array(u.buffer); };
+  const mkSkpTex=(w,h,draw,rep,srgb=true)=>{ const c=document.createElement('canvas'); c.width=w; c.height=h; draw(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8; if(srgb) t.encoding=THREE.sRGBEncoding; if(rep) t.repeat.set(rep[0],rep[1]); return t; };
+  let skpSeed=19; const srnd=()=>(skpSeed=(skpSeed*16807)%2147483647)/2147483647;
+  const skpPlasterT=mkSkpTex(512,512,(g,w,h)=>{
+    g.fillStyle='#FFFFFF'; g.fillRect(0,0,w,h);
+    for(let i=0;i<16000;i++){ const v=srnd(); g.fillStyle=v<.5?'rgba(0,0,0,0.035)':'rgba(255,255,255,0.04)'; g.fillRect(srnd()*w,srnd()*h,2,2); }
+    g.fillStyle='rgba(0,0,0,0.07)'; for(let y=0;y<h;y+=128) g.fillRect(0,y,w,2);
+    for(let x=0;x<w;x+=256) g.fillRect(x,0,1.5,h);
+  },[1,1],true);
+  const skpPlasterBump=mkSkpTex(256,256,(g,w,h)=>{
+    g.fillStyle='#808080'; g.fillRect(0,0,w,h);
+    for(let i=0;i<14000;i++){ const v=110+Math.floor(srnd()*36); g.fillStyle=`rgb(${v},${v},${v})`; g.fillRect(srnd()*w,srnd()*h,2,2); }
+    g.fillStyle='#454545'; for(let y=0;y<h;y+=64) g.fillRect(0,y,w,2);
+  },[1,1],false);
+  const skpZincT=mkSkpTex(512,512,(g,w,h)=>{
+    g.fillStyle='#D8DCE0'; g.fillRect(0,0,w,h);
+    for(let x=0;x<w;x+=32){ g.fillStyle='rgba(255,255,255,0.22)'; g.fillRect(x,0,3,h); g.fillStyle='rgba(20,25,30,0.34)'; g.fillRect(x+3,0,2,h); }
+    for(let i=0;i<8000;i++){ g.fillStyle='rgba(0,0,0,0.03)'; g.fillRect(srnd()*w,srnd()*h,2,4); }
+  },[1,1],true);
+  const skpZincBump=mkSkpTex(256,256,(g,w,h)=>{
+    g.fillStyle='#787878'; g.fillRect(0,0,w,h);
+    for(let x=0;x<w;x+=16){ g.fillStyle='#E4E4E4'; g.fillRect(x,0,2,h); g.fillStyle='#424242'; g.fillRect(x+2,0,1,h); }
+  },[1,1],false);
   const skpMatCache={};
-  const skpMat=mt=>{ if(skpMatCache[mt.name]) return skpMatCache[mt.name]; const [r,g,b]=mt.color; const glass=/Vidrio|Barandilla/.test(mt.name);
-    return skpMatCache[mt.name]=new THREE.MeshStandardMaterial({color:new THREE.Color(r/255,g/255,b/255),roughness:glass?.15:.85,metalness:glass?.2:0,transparent:glass,opacity:glass?.55:1,depthWrite:!glass,side:THREE.DoubleSide}); };
-  // meshes of the named SKP parts; positions are made relative to yBase (metres) so the group can sit at its own level
+  const skpMat=mt=>{
+    if(skpMatCache[mt.name]) return skpMatCache[mt.name];
+    const [r,g,b]=mt.color;
+    const col=new THREE.Color(r/255,g/255,b/255).convertSRGBToLinear();
+    const nm=mt.name;
+    if(/Vidrio|Barandilla/.test(nm)){
+      return skpMatCache[nm]=new THREE.MeshPhysicalMaterial({color:col,roughness:.06,metalness:.14,clearcoat:1,clearcoatRoughness:.05,transparent:true,opacity:nm==='Barandilla_Vidrio'?.42:.62,depthWrite:false,envMapIntensity:2.2,side:THREE.DoubleSide});
+    }
+    if(/Cubierta_Zinc/.test(nm)){
+      return skpMatCache[nm]=new THREE.MeshStandardMaterial({color:col,map:skpZincT,bumpMap:skpZincBump,bumpScale:.035,roughness:.36,metalness:.62,envMapIntensity:1.35,side:THREE.DoubleSide});
+    }
+    if(/Carpinteria_Aluminio/.test(nm)){
+      return skpMatCache[nm]=new THREE.MeshStandardMaterial({color:col,roughness:.32,metalness:.68,envMapIntensity:1.25,side:THREE.DoubleSide});
+    }
+    if(/Fachada_Oscura|Zocalo_PB|Chimeneas/.test(nm)){
+      return skpMatCache[nm]=new THREE.MeshStandardMaterial({color:col,map:skpPlasterT,bumpMap:skpPlasterBump,bumpScale:.022,roughness:.66,metalness:.08,envMapIntensity:.55,side:THREE.DoubleSide});
+    }
+    if(/Fachada_Clara|Forjado_Hormigon/.test(nm)){
+      return skpMatCache[nm]=new THREE.MeshStandardMaterial({color:col,map:skpPlasterT,bumpMap:skpPlasterBump,bumpScale:.016,roughness:.76,metalness:.02,envMapIntensity:.45,side:THREE.DoubleSide});
+    }
+    return skpMatCache[nm]=new THREE.MeshStandardMaterial({color:col,roughness:.88,envMapIntensity:.3,side:THREE.DoubleSide});
+  };
+  // meshes of the named SKP parts; compute world-space UVs per triangle so procedural brick/render/zinc seams align cleanly
   function skpGroup(names,yBase){
     const g=new THREE.Group();
     for(const n of names){ const p=SKP_BY[n]; if(!p) continue;
-      for(const mt of p.mats){ const q=b64i16(mt.pos), pos=new Float32Array(q.length);
+      for(const mt of p.mats){ const q=b64i16(mt.pos), pos=new Float32Array(q.length), uv=new Float32Array((q.length/3)*2);
         for(let i=0;i<q.length;i+=3){ pos[i]=q[i]/100; pos[i+1]=q[i+1]/100-yBase; pos[i+2]=q[i+2]/100; }
-        const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(pos,3)); geo.computeVertexNormals();
+        for(let i=0;i<pos.length;i+=9){
+          const ax=pos[i],ay=pos[i+1],az=pos[i+2], bx=pos[i+3]-ax,by=pos[i+4]-ay,bz=pos[i+5]-az, cx=pos[i+6]-ax,cy=pos[i+7]-ay,cz=pos[i+8]-az;
+          const nx=by*cz-bz*cy, ny=bz*cx-bx*cz, nz=bx*cy-by*cx;
+          const horiz=Math.abs(ny)>Math.abs(nx) && Math.abs(ny)>Math.abs(nz);
+          for(let k=0;k<3;k++){ const px=pos[i+k*3], py=pos[i+k*3+1]+yBase, pz=pos[i+k*3+2], ui=(i/3+k)*2;
+            const alongZ=Math.abs(nx)>Math.abs(nz);
+            uv[ui] = (alongZ ? pz : px)*0.24;
+            uv[ui+1] = horiz ? (alongZ ? px : pz)*0.24 : py*0.24;
+          }
+        }
+        const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(pos,3)); geo.setAttribute('uv',new THREE.BufferAttribute(uv,2)); geo.computeVertexNormals();
         const m=new THREE.Mesh(geo,skpMat(mt)); m.castShadow=true; m.receiveShadow=true; g.add(m); } }
     return g;
   }
@@ -1488,7 +1648,7 @@ function update3D(){
   for(const m of three.unitMeshes){
     const u=byId[m.userData.id], sel=u.id===selId, fr=isFree(u), dim=filtersOn()&&!passes(u), isCut=(u.floor===cut && cut<6);
     m.material.color.setHex(sel?0xE8962E:fr?dormColorHex(u.dorm):0xB5B3AA);
-    m.material.opacity = isCut ? (sel ? .72 : .55) : sel ? .75 : dim ? .12 : fr ? .62 : .20;
+    m.material.opacity = isCut ? (sel ? .68 : .52) : sel ? .72 : dim ? .10 : fr ? .48 : .14;
     m.visible = sel || (show==='libres' ? fr : true);
     m.scale.y = isCut ? 0.06 : 1;
   }
