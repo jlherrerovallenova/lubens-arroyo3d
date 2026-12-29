@@ -308,18 +308,29 @@ const priceOf = u => (EST[u.id] && EST[u.id].precio) ? EST[u.id].precio : u.list
 
 // ---------- geometry & lazy assets ----------
 function linesToD(str){ if(!str) return ''; let d=''; for(const line of str.split(';')){ const p=line.split(' '); d+='M'+p[0].replace(',',' '); for(let i=1;i<p.length;i++) d+='L'+p[i].replace(',',' '); } return d; }
-const PATHS = {walls:'', carp:'', fur:''};
-function applyGeo(){ if(!D.geo?.tipo?.walls) return; PATHS.walls=linesToD(D.geo.tipo.walls); PATHS.carp=linesToD(D.geo.tipo.carp); PATHS.fur=linesToD(D.geo.tipo.fur); }
+const PATHS = {walls:'', carp:'', fur:'', pbWalls:'', pbCarp:'', pbFur:'', pbAux:'', bcWalls:'', bcCarp:'', bcAux:'', ssWalls:'', ssCarp:'', ssAux:'', stWalls:'', stCarp:'', stAux:''};
+function applyGeo(){
+  if(!D.geo?.tipo?.walls) return;
+  PATHS.walls=linesToD(D.geo.tipo.walls); PATHS.carp=linesToD(D.geo.tipo.carp); PATHS.fur=linesToD(D.geo.tipo.fur);
+  const g=D.geo;
+  if(g.pb){ PATHS.pbWalls=linesToD(g.pb.walls); PATHS.pbCarp=linesToD(g.pb.carp); PATHS.pbFur=linesToD(g.pb.fur); PATHS.pbAux=linesToD(g.pb.aux); }
+  if(g.bajocub){ PATHS.bcWalls=linesToD(g.bajocub.walls); PATHS.bcCarp=linesToD(g.bajocub.carp); PATHS.bcAux=linesToD(g.bajocub.aux); }
+  if(g.semisotano){ PATHS.ssWalls=linesToD(g.semisotano.walls); PATHS.ssCarp=linesToD(g.semisotano.carp); PATHS.ssAux=linesToD(g.semisotano.aux); }
+  if(g.sotano){ PATHS.stWalls=linesToD(g.sotano.walls); PATHS.stCarp=linesToD(g.sotano.carp); PATHS.stAux=linesToD(g.sotano.aux); }
+}
 applyGeo();
 const assetCache = {};
 function loadAsset(name){
   if(assetCache[name]) return assetCache[name];
   const ready = name==='geo' ? !!PATHS.walls : Object.keys(D[name]||{}).length>0;
   if(ready) return assetCache[name]=Promise.resolve(D[name]);
-  assetCache[name] = fetch(`assets/${name}.json`).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }).then(v=>{
+  const av = D.__av && D.__av[name];
+  const url = av ? `assets/${name}.${av}.json` : `assets/${name}.json`;
+  assetCache[name] = fetch(url).then(r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }).then(v=>{
     D[name]=v;
-    if(name==='geo') applyGeo();
+    if(name==='geo'){ applyGeo(); if(mode==='plano') renderFlatPlan(); }
     if(name==='plans' && three?.attachFloorPlans) three.attachFloorPlans();
+    if(name==='elev' && mode==='alzado') setMode('alzado');
     return v;
   }).catch(()=>{ delete assetCache[name]; return null; });
   return assetCache[name];
@@ -772,12 +783,15 @@ $('pxTable').addEventListener('click', e=>{ const td=e.target.closest('.pxcell')
 
 // ---------- stage: modes ----------
 const levelsEl = $('levels');
+const PLAN_LEVELS = ['bc', 5, 4, 3, 2, 1, 'pb', 'ss', 'st'];
+const PLAN_LABEL = { bc:'B.Cub', 5:'5ª', 4:'4ª', 3:'3ª', 2:'2ª', 1:'1ª', pb:'Baja', ss:'Semis.', st:'Sótano' };
 function renderLevels(){
-  const opts = mode==='plano' ? [5,4,3,2,1] : [0,5,4,3,2,1];
+  const opts = mode==='plano' ? PLAN_LEVELS : [0,5,4,3,2,1];
   if(mode==='plano' && level===0) level = 1;
-  levelsEl.innerHTML = opts.map(f=>`<button data-f="${f}" aria-pressed="${f===level}">${f===0?'Todo':FNAME[f]}</button>`).join('');
+  if(mode==='3d' && typeof level==='string') level = 0;
+  levelsEl.innerHTML = opts.map(f=>`<button data-f="${f}" aria-pressed="${String(f)===String(level)}">${mode==='plano'?PLAN_LABEL[f]:(f===0?'Todo':FNAME[f])}</button>`).join('');
 }
-levelsEl.addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; level=+b.dataset.f; renderLevels(); refreshStage(); });
+levelsEl.addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; const raw=b.dataset.f; level=/^-?\d+$/.test(raw)?+raw:raw; renderLevels(); refreshStage(); });
 $('modeSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b) setMode(b.dataset.m); });
 $('dormSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; F.dorm = b.dataset.d; refresh(); });
 $('showSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; show=b.dataset.s; [...$('showSeg').children].forEach(x=>x.setAttribute('aria-pressed',x===b)); refreshStage(); });
@@ -846,16 +860,76 @@ function refreshStage(){
 function renderFlatPlan(){
   const svg=$('flatSvg');
   if(!PATHS.walls){ svg.setAttribute('viewBox','0 0 1000 300'); svg.innerHTML='<text x="500" y="150" text-anchor="middle" font-size="22" fill="var(--ink-3)">Cargando plano vectorial…</text>'; loadAsset('geo').then(()=>{ if(mode==='plano') renderFlatPlan(); }); return; }
-  const f = level||1, us = UNITS.filter(u=>u.floor===f);
-  let s = `<path d="${PATHS.fur}" stroke="rgba(28,36,38,0.34)" stroke-width="3" fill="none"/>`;
-  for(const u of us){ const sel=u.id===selId, fr=isFree(u), dim=filtersOn()&&!passes(u);
-    s += `<path class="pu" data-id="${u.id}" d="${shapeD(foot(u))}" fill="${sel?'var(--sun-soft)':fr?dormSoftVar(u.dorm):'var(--paper)'}" fill-opacity="${dim?.28:1}" stroke="${sel?'var(--sun)':'var(--sheet)'}" stroke-width="${sel?30:14}" fill-rule="evenodd" style="cursor:pointer"><title>${u.id} · ${u.tipo} · ${fmt(u.util)} m² · ${SLABEL[st(u.id)].toLowerCase()}</title></path>`; }
-  s += `<path d="${PATHS.carp}" stroke="#6C99AA" stroke-width="4.5" fill="none" pointer-events="none"/><path d="${PATHS.walls}" stroke="var(--ink)" stroke-width="8" fill="none" pointer-events="none"/>`;
-  for(const u of us) s += `<g class="utag" pointer-events="none"><circle cx="${u.lx}" cy="${u.ly}" r="105"/><text x="${u.lx}" y="${u.ly}" text-anchor="middle" dominant-baseline="central" font-size="125">${u.letter}</text></g>`;
-  for(const [p,[x,y]] of Object.entries(D.portals)){ const lbl=`P${+p}`, bw=lbl.length>2?270:230; s += `<g class="ptag" pointer-events="none"><rect x="${x-bw/2}" y="${y-82}" width="${bw}" height="164" rx="42" fill="#1C2426" stroke="#FFFFFF" stroke-width="14"/><text x="${x}" y="${y+3}" text-anchor="middle" dominant-baseline="central" font-family="Archivo,sans-serif" font-weight="800" font-size="102" letter-spacing="4" fill="#FFFFFF">${lbl}</text></g>`; }
-  s += `<g transform="translate(1000 2900) rotate(${-NORTH})" pointer-events="none"><circle r="260" fill="var(--sheet)" stroke="var(--ink)" stroke-width="8"/><path d="M0 -220L78 130L0 65L-78 130Z" fill="var(--ink)"/></g><text x="${1000-Math.sin(NORTH*Math.PI/180)*380}" y="${2900-Math.cos(NORTH*Math.PI/180)*380+60}" text-anchor="middle" font-size="180" font-family="IBM Plex Mono,monospace" fill="var(--ink)" pointer-events="none">N</text>`;
-  s += `<text x="2600" y="4300" text-anchor="middle" font-family="Archivo,sans-serif" font-size="260" font-weight="700" fill="var(--ink-3)" opacity=".5" pointer-events="none">PLANTA ${FNAME[f].toUpperCase()}</text>`;
-  svg.setAttribute('viewBox','-60 -40 6780 8540'); svg.setAttribute('preserveAspectRatio','xMidYMid meet'); svg.innerHTML=s;
+  let s = '', vb = '-1020 -40 7740 8540', title = '';
+  const compassAt = (cx, cy) => `<g transform="translate(${cx} ${cy}) rotate(${-NORTH})" pointer-events="none"><circle r="260" fill="var(--sheet)" stroke="var(--ink)" stroke-width="8"/><path d="M0 -220L78 130L0 65L-78 130Z" fill="var(--ink)"/></g><text x="${cx-Math.sin(NORTH*Math.PI/180)*380}" y="${cy-Math.cos(NORTH*Math.PI/180)*380+60}" text-anchor="middle" font-size="180" font-family="IBM Plex Mono,monospace" fill="var(--ink)" pointer-events="none">N</text>`;
+  const portalBadges = () => Object.entries(D.portals).map(([p,[x,y]])=>{ const lbl=`P${+p}`, bw=lbl.length>2?270:230; return `<g class="ptag" pointer-events="none"><rect x="${x-bw/2}" y="${y-82}" width="${bw}" height="164" rx="42" fill="#1C2426" stroke="#FFFFFF" stroke-width="14"/><text x="${x}" y="${y+3}" text-anchor="middle" dominant-baseline="central" font-family="Archivo,sans-serif" font-weight="800" font-size="102" letter-spacing="4" fill="#FFFFFF">${lbl}</text></g>`; }).join('');
+
+  if(level==='pb'){
+    vb = '-3950 -40 10670 8540';
+    title = 'PLANTA BAJA · VIVIENDAS Y PATIO';
+    // Courtyard zones (per Proyecto completo DXF + 24x11m L pool)
+    s += `<g pointer-events="none">`
+      + `<rect x="-3712" y="3016" width="1000" height="2000" rx="60" fill="#D9EDE3" stroke="#538D75" stroke-width="14"/>`
+      + `<text x="-3212" y="4016" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="135" font-weight="700" fill="#21533F">PÁDEL</text>`
+      + `<rect x="-2511" y="3282" width="1440" height="761" rx="50" fill="#F5E7DD" stroke="#BA7D59" stroke-width="12"/>`
+      + `<text x="-1791" y="3690" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="115" font-weight="700" fill="#7D4525">PARQUE INFANTIL</text>`
+      + `<rect x="-2511" y="4266" width="1440" height="770" rx="50" fill="#EDEAE2" stroke="#8C7E6A" stroke-width="12"/>`
+      + `<text x="-1791" y="4675" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="115" font-weight="700" fill="#5D5141">PÉRGOLA</text>`
+      + `<rect x="-756" y="3146" width="398" height="1947" fill="#E3E8EA" stroke="#4D5A62" stroke-width="12"/>`
+      + `<text x="-557" y="4120" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="110" font-weight="700" fill="#2C3A42" transform="rotate(-90 -557 4120)">VESTUARIOS</text>`
+      + `<rect x="-300" y="3020" width="3620" height="2200" rx="60" fill="#E8F2E7" stroke="#6E996B" stroke-width="10"/>`
+      + `<path d="M400 3650H2800V4400H2200V4750H400Z" fill="#BFE4F4" stroke="#2D7DA1" stroke-width="16"/>`
+      + `<text x="1450" y="4180" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="135" font-weight="700" fill="#134E6B">PISCINA 24×11 m</text>`
+      + `<rect x="-906" y="5725" width="521" height="2562" fill="#E6E8EB" stroke="#4F5861" stroke-width="16"/><text x="-645" y="7180" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="130" font-weight="700" fill="#2A3138" transform="rotate(-90 -645 7180)">BAJADA GARAJE</text>`
+      + `<rect x="-385" y="6558" width="510" height="1729" fill="#EFECE4" stroke="#9D968B" stroke-width="12" stroke-dasharray="60 40"/><text x="-130" y="7460" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="105" font-weight="600" fill="#6B655D" transform="rotate(-90 -130 7460)">ACCESO PATIO</text>`
+      + `<rect x="-780" y="200" width="630" height="2200" fill="#EFECE4" stroke="#9D968B" stroke-width="12" stroke-dasharray="60 40"/><text x="-465" y="1300" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="105" font-weight="600" fill="#6B655D" transform="rotate(-90 -465 1300)">ACCESO NORTE</text>`
+      + `</g>`;
+    for(const u of (D.pb||[])){
+      const rp = u.rooms.map(r=>polyD(r.p)).join('');
+      s += `<g style="cursor:help"><path d="${rp}" fill="#ECE7DC" stroke="#FFFFFF" stroke-width="10"><title>PB Portal ${+u.portal} ${u.letter} · Estudio · ${fmt(u.util)} m² útiles</title></path>`
+        + `<text x="${u.cx}" y="${u.cy+35}" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="95" font-weight="600" fill="#5A564D" pointer-events="none">PB ${u.letter} · ${fmt(u.util,1)}m²</text></g>`;
+    }
+    s += `<path d="${PATHS.pbAux}" stroke="#8EA09D" stroke-width="4" stroke-dasharray="40 28" fill="none" pointer-events="none"/>`
+      + `<path d="${PATHS.pbFur}" stroke="rgba(28,36,38,0.34)" stroke-width="3" fill="none" pointer-events="none"/>`
+      + `<path d="${PATHS.pbCarp}" stroke="#6C99AA" stroke-width="4.5" fill="none" pointer-events="none"/>`
+      + `<path d="${PATHS.pbWalls}" stroke="var(--ink)" stroke-width="8" fill="none" pointer-events="none"/>`
+      + portalBadges() + compassAt(-1600, 1400);
+  } else if(level==='bc'){
+    title = 'PLANTA BAJO CUBIERTA · TRASTEROS';
+    s += `<path d="${PATHS.bcAux}" stroke="#9BA6A8" stroke-width="3.5" fill="none" pointer-events="none"/>`
+      + `<path d="${PATHS.bcCarp}" stroke="#6C99AA" stroke-width="4" fill="none" pointer-events="none"/>`
+      + `<path d="${PATHS.bcWalls}" stroke="var(--ink)" stroke-width="8" fill="none" pointer-events="none"/>`
+      + portalBadges() + compassAt(2000, 2900);
+  } else if(level==='ss' || level==='st'){
+    vb = '-7750 -100 14600 8850';
+    title = level==='ss' ? 'PLANTA SEMISÓTANO (+0,48 m) · GARAJE' : 'PLANTA SÓTANO (-2,42 m) · GARAJE Y TRASTEROS';
+    const walls = level==='ss' ? PATHS.ssWalls : PATHS.stWalls;
+    const carp = level==='ss' ? PATHS.ssCarp : PATHS.stCarp;
+    const aux = level==='ss' ? PATHS.ssAux : PATHS.stAux;
+    s += `<g pointer-events="none">`
+      + (level==='ss'
+        ? `<rect x="-906" y="5725" width="521" height="2562" fill="#DCE4EC" stroke="#355E84" stroke-width="18"/><text x="-645" y="7100" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="150" font-weight="700" fill="#1E4163" transform="rotate(-90 -645 7100)">BAJADA GARAJE</text>`
+        : '')
+      + `<rect x="-1040" y="2925" width="600" height="1850" fill="#E3E6EC" stroke="#4D5C70" stroke-width="16"/><text x="-740" y="3850" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="140" font-weight="700" fill="#2A3646" transform="rotate(-90 -740 3850)">RAMPA SÓTANO</text>`
+      + `</g>`
+      + `<path d="${aux}" stroke="#69859E" stroke-width="4" fill="none" pointer-events="none"/>`
+      + `<path d="${carp}" stroke="#3A7898" stroke-width="6" fill="none" pointer-events="none"/>`
+      + `<path d="${walls}" stroke="var(--ink)" stroke-width="10" fill="none" pointer-events="none"/>`
+      + compassAt(-450, 1500);
+  } else {
+    const f = level||1, us = UNITS.filter(u=>u.floor===f);
+    title = `PLANTA ${FNAME[f].toUpperCase()}`;
+    s += `<path d="${PATHS.fur}" stroke="rgba(28,36,38,0.34)" stroke-width="3" fill="none"/>`;
+    for(const u of us){ const sel=u.id===selId, fr=isFree(u), dim=filtersOn()&&!passes(u);
+      s += `<path class="pu" data-id="${u.id}" d="${shapeD(foot(u))}" fill="${sel?'var(--sun-soft)':fr?dormSoftVar(u.dorm):'var(--paper)'}" fill-opacity="${dim?.28:1}" stroke="${sel?'var(--sun)':'var(--sheet)'}" stroke-width="${sel?30:14}" fill-rule="evenodd" style="cursor:pointer"><title>${u.id} · ${u.tipo} · ${fmt(u.util)} m² · ${SLABEL[st(u.id)].toLowerCase()}</title></path>`; }
+    s += `<path d="${PATHS.carp}" stroke="#6C99AA" stroke-width="4.5" fill="none" pointer-events="none"/><path d="${PATHS.walls}" stroke="var(--ink)" stroke-width="8" fill="none" pointer-events="none"/>`;
+    for(const u of us) s += `<g class="utag" pointer-events="none"><circle cx="${u.lx}" cy="${u.ly}" r="105"/><text x="${u.lx}" y="${u.ly}" text-anchor="middle" dominant-baseline="central" font-size="125">${u.letter}</text></g>`;
+    s += portalBadges() + compassAt(2000, 2900);
+    s += `<g pointer-events="none"><rect x="-906" y="5725" width="521" height="2562" fill="#E6E8EB" stroke="#4F5861" stroke-width="18"/><line x1="-645" y1="8180" x2="-645" y2="6350" stroke="#4F5861" stroke-width="26" stroke-dasharray="90 70"/><path d="M-760 6520L-645 6120L-530 6520Z" fill="#4F5861"/><text x="-645" y="7260" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="140" font-weight="700" fill="#2A3138" transform="rotate(-90 -645 7260)">BAJADA GARAJE</text><rect x="-385" y="6558" width="510" height="1729" fill="#EFECE4" stroke="#9D968B" stroke-width="12" stroke-dasharray="60 40"/><text x="-130" y="7460" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="105" font-weight="600" fill="#6B655D" transform="rotate(-90 -130 7460)">ACCESO PATIO</text></g>`;
+  }
+  const tx = (level==='ss'||level==='st') ? -450 : 2600;
+  s += `<text x="${tx}" y="4300" text-anchor="middle" font-family="Archivo,sans-serif" font-size="${(level==='ss'||level==='st')?320:220}" font-weight="700" fill="var(--ink-3)" opacity=".5" pointer-events="none">${title}</text>`;
+  svg.setAttribute('viewBox', vb); svg.setAttribute('preserveAspectRatio','xMidYMid meet'); svg.innerHTML=s;
 }
 function renderFlatElev(){
   const svg=$('flatSvg');
@@ -1062,9 +1136,17 @@ function init3D(){
     const unitBox=new THREE.BoxGeometry(1,1,1); unitBox.translate(0,.5,0);
     const B=(m,x,y,z,w,h,d,ry)=>put(unitBox,m,x,y,z,ry,w,h,d);
 
-    // ---- ground: authentic Castilian dry earth on vacant plots + lush turf inside residential courtyards ----
-    flat(-750,-750,780,780,mats.dryEarth,-.04,16);
-    flat(-66,-0.5,67,84.5,mats.grass,-.01,5); // Lubens shared macro-block courtyard (Fase 1 + Portales 9-16)
+    const flatWithSlot=(x0,z0,x1,z1,hx0,hz0,hx1,hz1,m,y,uvs)=>{
+      const g=(hz1>=z1-0.01)
+        ? (()=>{ const sh=new THREE.Shape([[x0,-z0],[x1,-z0],[x1,-z1],[hx1,-z1],[hx1,-hz0],[hx0,-hz0],[hx0,-z1],[x0,-z1]].map(([x,z])=>new THREE.Vector2(x,z))); const gm=new THREE.ShapeGeometry(sh); gm.rotateX(-Math.PI/2); return gm; })()
+        : (()=>{ const sh=new THREE.Shape([[x0,-z0],[x1,-z0],[x1,-z1],[x0,-z1]].map(([x,z])=>new THREE.Vector2(x,z))); sh.holes.push(new THREE.Path([[hx0,-hz0],[hx0,-hz1],[hx1,-hz1],[hx1,-hz0]].map(([x,z])=>new THREE.Vector2(x,z)))); const gm=new THREE.ShapeGeometry(sh); gm.rotateX(-Math.PI/2); return gm; })();
+      const pos=g.attributes.position, uv=g.attributes.uv, s=uvs||1;
+      for(let i=0;i<pos.count;i++) uv.setXY(i,(pos.getX(i)-x0)/s,(pos.getZ(i)-z0)/s);
+      const o=new THREE.Mesh(g,m); o.position.y=y; o.receiveShadow=true; grp.add(o); return o;
+    };
+    // ---- ground: authentic Castilian dry earth on vacant plots + lush turf inside residential courtyards (with cutout for garage ramp trench) ----
+    flatWithSlot(-750,-750,780,780,-9.15,56.5,-3.75,85.2,mats.dryEarth,-.04,16);
+    flatWithSlot(-66,-0.5,67,84.5,-9.15,56.5,-3.75,84.5,mats.grass,-.01,5); // Lubens shared macro-block courtyard (Fase 1 + Portales 9-16)
     flat(-64,104,66,192,mats.grass,-.01,5);    // Vintage Society courtyard
     flat(88,2,164,84,mats.grass,-.01,5);       // Un Poquito terracotta block courtyard
     flat(-66,-78,4,-20,mats.grass,-.01,5);     // Torres Quevedo cream blocks & park strip
@@ -1086,10 +1168,10 @@ function init3D(){
       s.closePath();const g=new THREE.ExtrudeGeometry(s,{depth:KH,bevelEnabled:true,bevelThickness:.025,bevelSize:.025,bevelSegments:2,curveSegments:10});g.rotateX(-Math.PI/2);
       const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/2.2,uv.getY(i)/2.2);
       const o=new THREE.Mesh(g,[mats.pave,mats.kerb]);o.receiveShadow=true;o.castShadow=false;grp.add(o);};
-    pavement(RW[1],RN[1],RE[0],0,{c:3.2,d:3.2});
+    pavement(RW[1],RN[1],-7.8,0,{d:3.2}); pavement(-1.5,RN[1],RE[0],0,{c:3.2});
     pavement(RE[1],RN[1],220,0,{d:3.2});
     pavement(RW[1],-19,RE[0],RN[0],{a:3.2,b:3.2}); pavement(RE[1],-19,220,RN[0],{a:3.2});
-    pavement(RW[1],84.5,RE[0],RS[0],{a:3.2,b:3.2});  pavement(RE[1],84.5,220,RS[0],{a:3.2});
+    pavement(RW[1],84.5,-9.2,RS[0],{a:3.2}); pavement(1.3,84.5,RE[0],RS[0],{b:3.2}); pavement(RE[1],84.5,220,RS[0],{a:3.2});
     pavement(RW[1],RS[1],RE[0],103.5,{c:3.2,d:3.2}); pavement(RE[1],RS[1],220,103.5,{d:3.2});
     pavement(66.4,0,RE[0],84.5); pavement(RE[1],0,86.5,84.5);
     pavement(RW[1],0,RW[1]+4.2,84.5); pavement(RW[0]-4.2,-19,RW[0],205);
@@ -1104,7 +1186,8 @@ function init3D(){
     dashZ((RE[0]+RE[1])/2,-280,RN[0]-6); dashZ((RE[0]+RE[1])/2,RN[1]+6,RS[0]-6); dashZ((RE[0]+RE[1])/2,RS[1]+6,300);
     dashZ((RW[0]+RW[1])/2,-240,RN[0]-6); dashZ((RW[0]+RW[1])/2,RN[1]+6,RS[0]-6); dashZ((RW[0]+RW[1])/2,RS[1]+6,300);
     const parkLineX=(z,x0,x1)=>{B(mats.paint,(x0+x1)/2,.012,z,x1-x0,.004,.1);for(let x=x0+2;x<x1-2;x+=5.4)B(mats.paint,x,.012,z+(z<(RN[0]+RN[1])/2||z>RS[0]&&z<(RS[0]+RS[1])/2?-.55:.55),.09,.004,.6);};
-    [[RN[0]+2.15],[RN[1]-2.15],[RS[0]+2.15],[RS[1]-2.15]].forEach(([z])=>{parkLineX(z,RW[1]+9,RE[0]-9);parkLineX(z,RE[1]+9,170);});
+    [[RN[0]+2.15],[RN[1]-2.15],[RS[1]-2.15]].forEach(([z])=>{parkLineX(z,RW[1]+9,RE[0]-9);parkLineX(z,RE[1]+9,170);});
+    parkLineX(RS[0]+2.15,RW[1]+9,-11.5); parkLineX(RS[0]+2.15,3.5,RE[0]-9); parkLineX(RS[0]+2.15,RE[1]+9,170);
     const zebraAcrossX=(xc,z0,z1)=>{for(let z=z0+.45;z<z1-.45;z+=1.0)B(mats.paint,xc,.012,z+.25,3.8,.004,.48);};
     const zebraAcrossZ=(zc,x0,x1)=>{for(let x=x0+.45;x<x1-.45;x+=1.0)B(mats.paint,x+.25,.012,zc,.48,.004,3.8);};
     zebraAcrossX(RE[0]-4,RN[0],RN[1]); zebraAcrossX(RE[1]+4,RN[0],RN[1]); zebraAcrossX(RE[0]-4,RS[0],RS[1]); zebraAcrossX(RE[1]+4,RS[0],RS[1]);
@@ -1186,8 +1269,8 @@ function init3D(){
     // building-side avenues with alternating trees, grates, lamps, benches & bins
     const alongX=(z,x0,x1,dz,opts)=>{for(let x=x0,i=0;x<x1;x+=8.5,i++){if(opts&&opts.skip&&opts.skip(x))continue;tree(x,z,.92+rnd()*.36);grate(x,z);if(i%3===1)lamp(x+4.2,z,0,dz);if(i%4===2&&opts&&opts.bench){bench(x+4.2,z-dz*1.45,dz>0?Math.PI:0);bin(x+5.8,z-dz*1.45);}}};
     const alongZ=(x,z0,z1,dx,opts)=>{for(let z=z0,i=0;z<z1;z+=8.5,i++){if(opts&&opts.skip&&opts.skip(z))continue;tree(x,z,.92+rnd()*.36);grate(x,z);if(i%3===1)lamp(x,z+4.2,dx,0);if(i%4===2&&opts&&opts.bench){bench(x-dx*1.45,z+4.2,dx>0?-Math.PI/2:Math.PI/2);bin(x-dx*1.45,z+5.8);}}};
-    alongX(RN[1]+1.15,-64,RE[0]-7,-1,{bench:true}); alongX(RN[0]-1.25,-64,RE[0]-7,1); alongX(RN[1]+1.15,RE[1]+7,175,-1); alongX(RN[0]-1.25,RE[1]+7,175,1);
-    alongX(RS[0]-1.15,-64,RE[0]-7,1,{bench:true}); alongX(RS[1]+1.25,-64,RE[0]-7,-1); alongX(RS[0]-1.15,RE[1]+7,175,1); alongX(RS[1]+1.25,RE[1]+7,175,-1);
+    alongX(RN[1]+1.15,-64,RE[0]-7,-1,{bench:true,skip:x=>x>-10.5&&x<1}); alongX(RN[0]-1.25,-64,RE[0]-7,1); alongX(RN[1]+1.15,RE[1]+7,175,-1); alongX(RN[0]-1.25,RE[1]+7,175,1);
+    alongX(RS[0]-1.15,-64,RE[0]-7,1,{bench:true,skip:x=>x>-12&&x<4.5}); alongX(RS[1]+1.25,-64,RE[0]-7,-1); alongX(RS[0]-1.15,RE[1]+7,175,1); alongX(RS[1]+1.25,RE[1]+7,175,-1);
     alongZ(RE[0]-1.15,4,RS[0]-8,1,{bench:true}); alongZ(RE[1]+1.15,4,RS[0]-8,-1); alongZ(RE[1]+1.15,-95,RN[0]-7,-1); alongZ(RE[1]+1.15,RS[1]+7,205,-1);
     alongZ(RW[1]+1.15,4,RS[0]-8,1); alongZ(RW[0]-1.15,-85,190,-1);
     // Trees inside roundabout island
@@ -1224,7 +1307,7 @@ function init3D(){
     const parkX=(z,x0,x1,ry)=>{for(let x=x0;x<x1;x+=5.4){if(rnd()<.34)continue;car(x,z,ry);}};
     const parkZ=(x,z0,z1,ry)=>{for(let z=z0;z<z1;z+=5.4){if(rnd()<.34)continue;car(x,z,ry);}};
     parkX(RN[1]-1.1,-64,RE[0]-12,Math.PI/2); parkX(RN[0]+1.1,-64,RE[0]-12,-Math.PI/2); parkX(RN[1]-1.1,RE[1]+12,165,Math.PI/2); parkX(RN[0]+1.1,RE[1]+12,165,-Math.PI/2);
-    parkX(RS[0]+1.1,-64,RE[0]-12,Math.PI/2); parkX(RS[1]-1.1,-64,RE[0]-12,-Math.PI/2); parkX(RS[0]+1.1,RE[1]+12,165,Math.PI/2); parkX(RS[1]-1.1,RE[1]+12,165,-Math.PI/2);
+    parkX(RS[0]+1.1,-64,-12,Math.PI/2); parkX(RS[0]+1.1,4,RE[0]-12,Math.PI/2); parkX(RS[1]-1.1,-64,RE[0]-12,-Math.PI/2); parkX(RS[0]+1.1,RE[1]+12,165,Math.PI/2); parkX(RS[1]-1.1,RE[1]+12,165,-Math.PI/2);
     parkZ(RE[0]+1.1,RN[1]+10,RS[0]-10,0); parkZ(RE[1]-1.1,RN[1]+10,RS[0]-10,Math.PI);
     car(RE[0]-9.5,(RN[0]+RN[1])/2+1.6,Math.PI/2); car((RE[0]+RE[1])/2-1.6,RS[0]-9.5,0);
     // ---- High-detail surrounding blocks: architectural textures + bump maps, 3D balconies, floor cornices, shopfront piers & tiled/zinc hipped roofs ----
@@ -1406,8 +1489,8 @@ function init3D(){
     };
     // 1) LUBENS FASE 1 (Portales 1-8) sharing our central courtyard along C. Juan de la Cierva!
     ctxBlock(-64,0.4,-45.5,84,15.5,'lubens','zinc',true);
-    ctxBlock(-45.5,0.4,-16,19.2,15.5,'lubens','zinc',false);
-    ctxBlock(-45.5,64.8,-16,84,15.5,'lubens','zinc',false);
+    ctxBlock(-45.5,0.4,-9.1,19.2,15.5,'lubens','zinc',false);
+    ctxBlock(-45.5,64.8,-9.1,84,15.5,'lubens','zinc',false);
     // 2) Across C. Severo Ochoa (+X): Terracotta brick closed courtyard complex (Un Poquito / DiosBendito!)
     ctxBlock(87,1,105,85,16.5,'terra','terra',true);
     ctxBlock(105,1,148,19,16.5,'terra','terra',false);
@@ -1436,13 +1519,80 @@ function init3D(){
     for(let x=-64;x<66;x+=8.5) tree(x,104.8,.95+rnd()*.3);
     for(let z=-14;z<92;z+=8.5) tree(86.2,z,.95+rnd()*.3);
 
-    // ---- Shared central courtyard garden: 24m x 11m L-stepped pool (18m adult + 6m kids), solar pavilion, lawn, paved deck & paddle court ----
+    // ---- Garage descent ramp (bajada al garaje) & street access gates (per Proyecto completo DXF & Alzados) ----
+    // Dropped vado driveway apron & yellow no-parking kerb markings on C/ Antonio de Ulloa (x -9.2..1.3, z 84.5..89)
+    flat(-9.2,84.5,1.3,RS[0],mats.pave,.012,1.6);
+    B(mats.kerb,-9.2,.08,86.75,.18,.16,4.5); B(mats.kerb,1.3,.08,86.75,.18,.16,4.5);
+    const warnYellow=M({color:0xD9A418,roughness:.72}), rampDeckM=M({map:asphaltT,color:0x52575D,bumpMap:asphaltBump,bumpScale:.028,roughness:.88}), wallConcM=M({color:0xD6D3CB,roughness:.82}), portalDarkM=M({color:0x2B3035,roughness:.58,metalness:.25});
+    for(let z=84.6;z<89;z+=0.6){ B(warnYellow,-9.2,.162,z,.2,.015,.32); B(warnYellow,1.3,.162,z,.2,.015,.32); }
+    // Sunken garage ramp trench (x -9.06..-3.85): descends from y=0.0 at z=84.5 down to y=-2.35 at z=57.25
+    {
+      const rLen=Math.hypot(27.25,2.35), rSlope=Math.atan2(2.35,27.25), rMidZ=(84.5+57.25)/2, rMidY=(-2.35)/2;
+      const rGeo=new THREE.BoxGeometry(5.16,.28,rLen);
+      const rMesh=new THREE.Mesh(rGeo,rampDeckM); rMesh.position.set(-6.45,rMidY-.14,rMidZ); rMesh.rotation.x=-rSlope; rMesh.receiveShadow=true; grp.add(rMesh);
+      // Anti-slip concrete ribs & center white dashed lane divider + yellow safety edge stripes
+      for(let d=-rLen/2+0.6;d<rLen/2-0.5;d+=0.85){
+        const rib=new THREE.Mesh(new THREE.BoxGeometry(4.9,.018,.11),mats.kerb);
+        rib.position.set(-6.45,rMidY+Math.sin(rSlope)*d+.012,rMidZ+Math.cos(rSlope)*d); rib.rotation.x=-rSlope; grp.add(rib);
+      }
+      for(let d=-rLen/2+0.8;d<rLen/2-0.8;d+=2.2){
+        const dash=new THREE.Mesh(new THREE.BoxGeometry(.12,.02,1.15),mats.paint);
+        dash.position.set(-6.45,rMidY+Math.sin(rSlope)*d+.022,rMidZ+Math.cos(rSlope)*d); dash.rotation.x=-rSlope; grp.add(dash);
+      }
+      [-8.86,-4.04].forEach(sx=>{
+        const st=new THREE.Mesh(new THREE.BoxGeometry(.14,.02,rLen),warnYellow);
+        st.position.set(sx,rMidY+.02,rMidZ); st.rotation.x=-rSlope; grp.add(st);
+      });
+      // Concrete retaining walls lining the garage ramp cut & underground basement mouth at z=57.25..66.5
+      B(wallConcM,-9.12,-2.45,70.9,.22,3.55,27.3);
+      B(wallConcM,-3.85,-2.45,70.9,.22,3.55,27.3);
+      // Safety glass/steel parapet handrail atop both retaining curbs overlooking the descent trench
+      for(let z=58.0;z<=83.5;z+=2.1){ B(mats.steel,-9.12,1.1,z,.06,.95,.06); B(mats.steel,-3.85,1.1,z,.06,.95,.06); }
+      B(mats.steel,-9.12,2.03,70.9,.07,.05,26.8); B(mats.steel,-3.85,2.03,70.9,.07,.05,26.8);
+      // Street-front low garage portal lintel + perforated dark sectional door frame + traffic light (per Alzado A1)
+      B(portalDarkM,-6.48,2.55,83.4,5.4,.38,1.55);
+      B(mats.kerb,-6.48,2.93,83.4,5.46,.12,1.62);
+      for(let gx=-8.9;gx<=-4.0;gx+=0.62){ B(mats.metal,gx,3.05,84.15,.04,.75,.04); }
+      B(mats.metal,-6.48,3.8,84.15,5.15,.05,.05);
+      // Underground garage tunnel soffit + recessed open/half-open motorized sectional door at z=66.5..57.25
+      B(portalDarkM,-6.45,-2.45,57.25,5.2,3.6,.35);
+      B(portalDarkM,-6.45,1.0,61.9,5.3,.28,9.6);
+      B(mats.metal,-6.75,-0.25,58.6,4.35,1.05,.09); // partially raised slatted garage gate at z=58.6
+      B(mats.lamp,-6.45,.82,63.5,2.6,.06,.22); // LED tunnel ceiling luminaire
+      // Yellow/black bumper bollards + entry beacon at top of ramp (z=84.2)
+      [-8.82,-4.12].forEach(bx=>{ B(warnYellow,bx,.15,84.35,.14,.85,.14); B(mats.metal,bx,.65,84.35,.15,.16,.15); });
+      B(mats.signal,-3.82,2.45,84.22,.18,.42,.18); B(mats.green,-3.82,2.56,84.31,.1,.1,.02); B(mats.red,-3.82,2.74,84.31,.1,.1,.02);
+    }
+    // East lane at Antonio de Ulloa (x -3.85..1.25): courtyard vehicle/pedestrian portal gate + gentle paved entry into patio
+    {
+      flat(-3.85,59.0,1.25,84.5,mats.pave,.04,1.8);
+      flat(1.25,59.0,16.0,65.6,mats.pave,.04,1.8);
+      B(portalDarkM,-3.85,0,82.8,.22,2.9,.32); B(portalDarkM,1.2,0,82.8,.22,2.9,.32);
+      B(mats.metal,-1.32,2.75,82.8,5.1,.16,.18);
+      B(mats.metal,-2.85,0.05,82.75,1.85,2.65,.06); B(mats.metal,0.2,0.05,82.75,1.85,2.65,.06); // double lattice leaves
+      for(let gx=-3.6;gx<=1.0;gx+=0.65){ B(mats.metal,gx,2.9,82.8,.04,.8,.04); }
+      B(mats.metal,-1.32,3.7,82.8,5.1,.05,.05);
+    }
+    // North street gate on C/ Torres Quevedo (x -7.74..-1.64, z 2.0 per Alzado A2) + courtyard connector path
+    {
+      flat(-7.8,RN[1],-1.5,0.2,mats.pave,.012,1.6);
+      flat(-7.8,0.2,-1.5,24.5,mats.pave,.04,1.8);
+      B(portalDarkM,-7.78,0,2.0,.24,2.5,.3); B(portalDarkM,-1.58,0,2.0,.24,2.5,.3);
+      B(mats.metal,-6.2,0.05,2.0,2.9,2.2,.06); B(mats.metal,-3.15,0.05,2.0,2.9,2.2,.06);
+      B(mats.metal,-4.68,2.25,2.0,6.2,.06,.08);
+    }
+
+    // ---- Shared central courtyard garden: 24m x 11m L-stepped pool (18m adult + 6m kids), Vestuarios solar pavilion, Parque Infantil, Pergola & Padel (DXF PB) ----
     // Outer light-grey paved courtyard promenade surrounding the pool lawn
-    flat(-6.5,24.5,38.0,57.5,mats.pave,.02,2.2);
+    flat(-9.5,24.5,38.0,57.5,mats.pave,.02,2.2);
     // Deep-green pool lawn enclosure surrounding the 24x11m pool
-    flat(1.0,31.2,34.5,52.8,mats.poolGrass,.035,4);
+    flat(-3.0,30.2,33.2,52.2,mats.poolGrass,.035,4);
+    // Perimeter pool enclosure glass & dark steel fence (DXF 1-02-CARPINTERIA x -3.58..33.36, z 29.96..52.34)
+    for(let fx=-3.5;fx<=33.3;fx+=2.4){ B(mats.metal,fx,.04,29.96,.05,1.15,.05); B(mats.metal,fx,.04,52.34,.05,1.15,.05); }
+    for(let fz=30.0;fz<=52.3;fz+=2.4){ B(mats.metal,33.36,.04,fz,.05,1.15,.05); }
+    B(mats.metal,14.9,1.18,29.96,36.9,.04,.04); B(mats.metal,14.9,1.18,52.34,36.9,.04,.04); B(mats.metal,33.36,1.18,41.15,.04,.04,22.4);
     // Non-slip terracotta pool apron at pavilion head (-X) and stepped south edge (+Z)
-    flat(1.5,35.2,4.0,49.5,mats.poolApron,.055,2);
+    flat(1.2,35.2,4.0,49.5,mats.poolApron,.055,2);
     flat(4.0,47.5,22.8,49.5,mats.poolApron,.055,2);
     // Main adult basin (18.0 m long x 11.0 m wide: x 4..22, z 36.5..47.5) + kids basin (6.0 m x 7.5 m: x 22..28, z 36.5..44.0) => total 24.0 m x 11.0 m
     flat(4.0,36.5,22.0,47.5,mats.poolTile,.065,2);
@@ -1463,36 +1613,44 @@ function init3D(){
     flat(22.25,36.55,27.95,43.95,mats.water,.125,2);
     // Stainless steel pool handrails/ladders
     B(mats.steel,6.2,.14,36.55,.65,.55,.12); B(mats.steel,6.2,.14,47.45,.65,.55,.12);
-    // Solar-panelled pool changing & filtration pavilion at west pool head (x -3.2..1.5, z 34.5..49.5)
-    B(mats.poolCoping,-0.85,.04,42.0,4.6,2.9,14.8);
-    B(mats.metal,-0.85,.04,42.0,4.7,0.4,15.0);
-    B(mats.solarPanel,-0.7,.04+2.95,42.0,4.9,0.22,15.2);
-    for(let pz=35.4;pz<=48.6;pz+=1.65) B(mats.steel,-0.7,.04+3.18,pz,4.6,.04,.06);
-    // Enclosed green paddle court behind pavilion toward Fase 1
-    flat(-24.5,33.5,-8.5,48.5,mats.pave,.07,2);
-    flat(-23.5,34.5,-9.5,47.5,mats.courtGreen,.08,3);
-    B(mats.paint,-16.5,.086,41,.1,.005,13);
-    B(mats.paint,-23.4,.086,41,.08,.005,13); B(mats.paint,-9.6,.086,41,.08,.005,13);
-    B(mats.paint,-16.5,.086,34.6,13.8,.005,.08); B(mats.paint,-16.5,.086,47.4,13.8,.005,.08);
-    for(let px=-23.5;px<=-9.5;px+=3.5){B(mats.metal,px,.08,34.5,.08,2.8,.08);B(mats.metal,px,.08,47.5,.08,2.8,.08);}
-    for(let pz=34.5;pz<=47.5;pz+=3.25){B(mats.metal,-23.5,.08,pz,.08,2.8,.08);B(mats.metal,-9.5,.08,pz,.08,2.8,.08);}
+    // Solar-panelled pool changing, toilets, lifeguard & filtration pavilion (DXF x -7.56..-3.58, z 31.46..50.93)
+    B(mats.poolCoping,-5.57,.04,41.2,3.98,2.95,19.47);
+    B(mats.metal,-5.57,2.99,41.2,4.2,0.32,19.7);
+    B(mats.solarPanel,-5.5,3.33,41.2,3.8,0.18,17.2);
+    for(let pz=33.0;pz<=49.5;pz+=1.65) B(mats.steel,-5.5,3.52,pz,3.7,.04,.06);
+    // Children's playground (PARQUE INFANTIL DXF x -25.11..-10.71, z 32.82..40.43) + Pergola terrace (z 42.66..50.36)
+    const playAccentM=M({color:0xD45B3E,roughness:.65});
+    flat(-25.11,32.82,-10.71,40.43,mats.poolApron,.055,1.5);
+    B(mats.kerb,-17.91,.04,32.74,14.6,.12,.16); B(mats.kerb,-17.91,.04,40.51,14.6,.12,.16);
+    B(mats.wood,-20.5,.06,36.6,1.6,2.1,1.6); B(mats.pergolaWood,-20.5,2.16,36.6,2.0,.6,2.0);
+    B(playAccentM,-18.8,.06,36.6,1.9,1.2,.65); B(mats.steel,-15.0,.06,36.6,2.6,1.9,1.2);
+    // Shaded timber pergola courtyard lounge (DXF 5 columns x -24.96..-10.86, z 42.66..50.36)
+    flat(-25.2,42.5,-10.6,50.5,mats.stone,.05,2);
+    [-24.96,-21.36,-17.86,-14.36,-10.86].forEach(px=>{ B(mats.poolCoping,px,.05,42.82,.34,2.85,.34); B(mats.poolCoping,px,.05,50.2,.34,2.85,.34); B(mats.pergolaWood,px,2.88,46.51,.22,.16,7.7); });
+    for(let lz=43.0;lz<=50.0;lz+=0.7) B(mats.pergolaWood,-17.9,3.02,lz,14.5,.10,.12);
+    bench(-22.5,46.5,Math.PI/2); bench(-13.5,46.5,-Math.PI/2);
+    // Enclosed green paddle court behind playground & pavilion (DXF x -37.12..-27.12, z 30.16..50.16)
+    flat(-38.1,29.2,-26.1,51.2,mats.pave,.07,2);
+    flat(-37.12,30.16,-27.12,50.16,mats.courtGreen,.08,3);
+    B(mats.paint,-32.12,.086,40.16,9.8,.005,.1);
+    B(mats.paint,-32.12,.086,30.22,9.8,.005,.08); B(mats.paint,-32.12,.086,50.10,9.8,.005,.08);
+    B(mats.paint,-37.06,.086,40.16,.08,.005,19.9); B(mats.paint,-27.18,.086,40.16,.08,.005,19.9);
+    for(let px=-37.12;px<=-27.12;px+=2.5){B(mats.metal,px,.08,30.16,.08,2.8,.08);B(mats.metal,px,.08,50.16,.08,2.8,.08);}
+    for(let pz=30.16;pz<=50.16;pz+=3.33){B(mats.metal,-37.12,.08,pz,.08,2.8,.08);B(mats.metal,-27.12,.08,pz,.08,2.8,.08);}
     // Sun loungers & cream parasols arranged cleanly along the north & south pool lawn edges
     const lounger=(x,z,ry)=>{const c=Math.cos(ry),s=Math.sin(ry);B(mats.fabric,x,.08,z,.68,.12,1.88,ry);B(mats.fabric,x-s*.62,.24,z-c*.62,.68,.12,.68,ry);};
     const parasol=(x,z)=>{put(poleG,mats.steel,x,.05,z,0,.4,2.45,.4);B(mats.fabric,x,2.42,z,2.3,.14,2.3);};
-    [8.0,11.0,14.5,17.5].forEach(lx=>{lounger(lx,33.8,0);lounger(lx,50.8,Math.PI);});
-    parasol(9.5,33.8); parasol(16.0,33.8); parasol(9.5,50.8); parasol(16.0,50.8);
-    // Timber pergola lounge beside paddle court & pavilion
-    B(mats.stone,-5.6,.05,31.2,4.6,.08,4.2);
-    [[-1.8,-1.6],[1.8,-1.6],[-1.8,1.6],[1.8,1.6]].forEach(([dx,dz])=>B(mats.pergolaWood,-5.6+dx,.1,31.2+dz,.14,2.7,.14));
-    B(mats.pergolaWood,-5.6,2.78,29.6,4.0,.14,.12); B(mats.pergolaWood,-5.6,2.78,32.8,4.0,.14,.12);
-    for(let lz=29.8;lz<=32.6;lz+=0.45) B(mats.pergolaWood,-5.6,2.88,lz,4.1,.12,.06);
-    // Courtyard walkways linking outer promenade to building portals (never crossing pool lawn!)
+    [8.0,11.0,14.5,17.5].forEach(lx=>{lounger(lx,33.8,0);lounger(lx,50.0,Math.PI);});
+    parasol(9.5,33.8); parasol(16.0,33.8); parasol(9.5,50.0); parasol(16.0,50.0);
+    // Courtyard walkways linking outer promenade to building portals & hedges clear of access ramps
     flat(38.0,39.5,46.5,42.5,mats.pave,.04,1.6); flat(29.8,21,33.2,24.5,mats.pave,.04,1.6); flat(29.8,57.5,33.2,64,mats.pave,.04,1.6);
-    B(mats.soil,12,.01,20.9,58,.04,1.2); B(mats.soil,12,.01,64.2,58,.04,1.2);
-    for(let x=-18;x<46;x+=1.35){B(mats.hedge,x,0,20.9,1.45,1.1+rnd()*.14,.85);B(mats.hedge,x,0,64.2,1.45,1.1+rnd()*.14,.85);}
-    // Specimen trees & shrubs framed cleanly outside the pool lawn
-    [[27,22.5,'cone'],[27,59.5,'cone'],[42,34,'cone'],[42,49,'cone'],[39,26,'pine'],[39,58,'pine'],[8,23],[8,60],[18,23],[18,60],[-4,23],[-4,60],[-28,31],[-28,51]].forEach(([x,z,k])=>tree(x,z,1.05,k));
-    [[35.5,37.8],[35.5,44.2],[35.5,33.0],[35.5,49.0],[5.2,22.5],[12,22.5],[5.2,60.5],[12,60.5]].forEach(([sx,sz],i)=>shrub(sx,sz,1.0,i%3));
+    B(mats.soil,19,.01,20.9,44,.04,1.2); B(mats.soil,31,.01,64.2,28,.04,1.2); B(mats.soil,-24,.01,64.2,26,.04,1.2);
+    for(let x=-36;x<-10;x+=1.35){B(mats.hedge,x,0,20.9,1.45,1.1+rnd()*.14,.85);B(mats.hedge,x,0,64.2,1.45,1.1+rnd()*.14,.85);}
+    for(let x=0;x<46;x+=1.35){B(mats.hedge,x,0,20.9,1.45,1.1+rnd()*.14,.85);}
+    for(let x=17;x<46;x+=1.35){B(mats.hedge,x,0,64.2,1.45,1.1+rnd()*.14,.85);}
+    // Specimen trees & shrubs framed cleanly outside the pool lawn and ramps
+    [[27,22.5,'cone'],[27,59.5,'cone'],[42,34,'cone'],[42,49,'cone'],[39,26,'pine'],[39,58,'pine'],[8,23],[18,23],[18,60],[-28,26],[-28,56]].forEach(([x,z,k])=>tree(x,z,1.05,k));
+    [[35.5,37.8],[35.5,44.2],[35.5,33.0],[35.5,49.0],[5.2,22.5],[12,22.5],[20,60.5]].forEach(([sx,sz],i)=>shrub(sx,sz,1.0,i%3));
     // Bollard path lights + classic courtyard lamps & benches outside pool lawn
     const glampG=new THREE.CylinderGeometry(.055,.065,1,10); glampG.translate(0,.5,0);
     [[35.5,38.8],[35.5,43.2],[29.3,23.5],[29.3,58.5],[33.7,23.5],[33.7,58.5]].forEach(([x,z])=>{put(glampG,mats.metal,x,0,z,0,1,3.4,1);B(mats.lamp,x,3.35,z,.3,.26,.3);});
@@ -1587,6 +1745,24 @@ function init3D(){
     // floor 0 = ground floor (zócalo and pilotis); floors 1-5 = the Planta_n instances of the SKP
     const base = f===0 ? 0 : SKP_BY['Planta_'+f].y0;
     const body = skpGroup(f===0 ? ['PB_Zocalo_Retranqueado','PB_Pilares'] : ['Planta_'+f], base);
+    if(f===0 && Array.isArray(D.pbOpenings)){
+      const pbFrameM = new THREE.MeshStandardMaterial({color:0x22272C,roughness:.35,metalness:.65});
+      const pbGlassM = new THREE.MeshPhysicalMaterial({color:0x233949,roughness:.06,metalness:.18,clearcoat:1,clearcoatRoughness:.05,envMapIntensity:1.9});
+      const pbLobbyM = new THREE.MeshStandardMaterial({color:0xFFEAC2,emissive:0xFFD58E,emissiveIntensity:.38,roughness:.45});
+      for(const op of D.pbOpenings){
+        const [ox, oz, len, isH, nx, nz, isDoor] = op;
+        const h = isDoor ? 2.45 : 1.55, yOff = isDoor ? 0.05 : 0.92;
+        const w = isH ? len : 0.08, d = isH ? 0.08 : len;
+        const fMesh = new THREE.Mesh(new THREE.BoxGeometry(w + (isH?.12:0), h + .1, d + (isH?0:.12)), pbFrameM);
+        fMesh.position.set(ox, yOff + h/2, oz); body.add(fMesh);
+        const gMesh = new THREE.Mesh(new THREE.BoxGeometry(Math.max(.04,w-.08), h-.08, Math.max(.04,d-.08)), isDoor ? pbLobbyM : pbGlassM);
+        gMesh.position.set(ox + (nx||0)*0.025, yOff + h/2, oz + (nz||0)*0.025); body.add(gMesh);
+        if(isDoor){
+          const mul = new THREE.Mesh(new THREE.BoxGeometry(isH?.06:.10, h, isH?.10:.06), pbFrameM);
+          mul.position.set(ox + (nx||0)*0.04, yOff + h/2, oz + (nz||0)*0.04); body.add(mul);
+        }
+      }
+    }
     body.position.y = base; body.userData.body = true; g.add(body);
     for(const u of UNITS.filter(u=>u.floor===f)){
       const m=extrude(ringShape(D.g3.ovT[u.k]),H-0.6,new THREE.MeshBasicMaterial({color:0x22A85E,transparent:true,opacity:.42,depthWrite:false}),y0+0.35);

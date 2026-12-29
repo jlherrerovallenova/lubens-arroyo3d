@@ -1,5 +1,6 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const esbuild = require('esbuild');
 
 fs.mkdirSync('dist/assets', { recursive: true });
@@ -19,11 +20,22 @@ const fullData = JSON.parse(fs.readFileSync('src/data.json', 'utf8'));
 const { geo, plans, elev, ...coreData } = fullData;
 
 const lazyBundles = { geo, plans, elev };
+const __av = {};
+for (const d of ['assets', path.join('dist', 'assets')]) {
+  for (const f of fs.readdirSync(d)) {
+    if (/\.[0-9a-f]{8}\.json$/.test(f)) fs.unlinkSync(path.join(d, f));
+  }
+}
 for (const [name, payload] of Object.entries(lazyBundles)) {
   const json = JSON.stringify(payload || {});
+  const h = crypto.createHash('md5').update(json).digest('hex').slice(0, 8);
+  __av[name] = h;
   fs.writeFileSync(path.join('assets', `${name}.json`), json, 'utf8');
+  fs.writeFileSync(path.join('assets', `${name}.${h}.json`), json, 'utf8');
   fs.writeFileSync(path.join('dist', 'assets', `${name}.json`), json, 'utf8');
+  fs.writeFileSync(path.join('dist', 'assets', `${name}.${h}.json`), json, 'utf8');
 }
+coreData.__av = __av;
 
 let s = fs.readFileSync('src/app_template.html', 'utf8');
 const d = JSON.stringify(coreData).replace(/<\//g, '<\\/');
