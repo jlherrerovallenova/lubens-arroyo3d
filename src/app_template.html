@@ -5,10 +5,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..800&family=Instrument+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
 <style>
 /* Layout: same system as Lubens Farnesio — full-height 3D stage with floating dark controls and a sun dock, 440px sheet panel on the right */
-:root{--paper:#F1F2EF;--sheet:#FBFBF9;--ink:#1C2426;--ink-2:#56605F;--ink-3:#8C9593;--rule:#DADDD8;--oak:#B57D45;--oak-soft:#EBD9C2;--free:#2E8A58;--free-soft:#D7EBDD;--d2:#0066FF;--d2-soft:#3B9EFF;--d3:#059669;--d3-soft:#1FD18B;--taken:#9AA2A2;--sun:#E8962E;--sun-soft:#FBE7C9;--tag:#1C3557;--up:#A9473C;--down:#2E6F96;
+:root{--paper:#F1F2EF;--sheet:#FBFBF9;--ink:#1C2426;--ink-2:#56605F;--ink-3:#8C9593;--rule:#DADDD8;--oak:#B57D45;--oak-soft:#EBD9C2;--free:#2E8A58;--free-soft:#D7EBDD;--d2:#F97316;--d2-soft:#FDBA74;--d3:#0066FF;--d3-soft:#7FB2FF;--taken:#9AA2A2;--sun:#E8962E;--sun-soft:#FBE7C9;--tag:#1C3557;--up:#A9473C;--down:#2E6F96;
 --display:"Archivo","Arial Narrow",Arial,sans-serif;--body:"Instrument Sans","Helvetica Neue",Arial,sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;--panel-w:440px}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--paper:#111617;--sheet:#171D1E;--ink:#E5E8E5;--ink-2:#A8B0AE;--ink-3:#6F7977;--rule:#2A3233;--oak:#D39A5E;--oak-soft:#3A2E22;--free:#5CC489;--free-soft:#1C3527;--d2:#38BDF8;--d2-soft:#1D7AFC;--d3:#34D399;--d3-soft:#059669;--taken:#69726F;--sun:#F2A84A;--sun-soft:#3B2C17;--tag:#2B4D7A;--up:#E07A6E;--down:#6FB2DA;color-scheme:dark}}
-:root[data-theme="dark"]{--paper:#111617;--sheet:#171D1E;--ink:#E5E8E5;--ink-2:#A8B0AE;--ink-3:#6F7977;--rule:#2A3233;--oak:#D39A5E;--oak-soft:#3A2E22;--free:#5CC489;--free-soft:#1C3527;--d2:#38BDF8;--d2-soft:#1D7AFC;--d3:#34D399;--d3-soft:#059669;--taken:#69726F;--sun:#F2A84A;--sun-soft:#3B2C17;--tag:#2B4D7A;--up:#E07A6E;--down:#6FB2DA;color-scheme:dark}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--paper:#111617;--sheet:#171D1E;--ink:#E5E8E5;--ink-2:#A8B0AE;--ink-3:#6F7977;--rule:#2A3233;--oak:#D39A5E;--oak-soft:#3A2E22;--free:#5CC489;--free-soft:#1C3527;--d2:#FB923C;--d2-soft:#C2410C;--d3:#60A5FA;--d3-soft:#1D4ED8;--taken:#69726F;--sun:#F2A84A;--sun-soft:#3B2C17;--tag:#2B4D7A;--up:#E07A6E;--down:#6FB2DA;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#111617;--sheet:#171D1E;--ink:#E5E8E5;--ink-2:#A8B0AE;--ink-3:#6F7977;--rule:#2A3233;--oak:#D39A5E;--oak-soft:#3A2E22;--free:#5CC489;--free-soft:#1C3527;--d2:#FB923C;--d2-soft:#C2410C;--d3:#60A5FA;--d3-soft:#1D4ED8;--taken:#69726F;--sun:#F2A84A;--sun-soft:#3B2C17;--tag:#2B4D7A;--up:#E07A6E;--down:#6FB2DA;color-scheme:dark}
 *,::before,::after{box-sizing:border-box}
 html,body{height:100%}
 body{background:var(--paper);color:var(--ink);font-family:var(--body);font-size:14px;overflow:hidden;margin:0}
@@ -223,7 +223,7 @@ section.block h3{font-family:var(--display);font-stretch:112%;font-size:15px;fon
     <div class="scrim"></div>
     <div class="brand"><h1>LUBENS</h1><div class="sub">Portales 9 a 16</div><p id="brandSub">A la venta: portales 9 a 12 · 70 viviendas disponibles · Valladolid</p></div>
     <button class="tally" id="tally" title="Ver solo las libres"><span class="dot"></span><b id="tallyN">140</b><span>libres de 140</span></button>
-    <div class="legend"><span><i style="background:#0066FF"></i>2 dorm</span><span><i style="background:#059669"></i>3 dorm</span><span><i style="background:#ECEBE6"></i>No disponible / reservada</span><span><i style="background:#E8962E"></i>Seleccionada</span></div>
+    <div class="legend"><span><i style="background:#F97316"></i>2 dorm</span><span><i style="background:#0066FF"></i>3 dorm</span><span><i style="background:#ECEBE6"></i>No disponible / reservada</span><span><i style="background:#E8962E"></i>Seleccionada</span></div>
     <div class="tools">
       <div class="seg" id="modeSeg" role="group" aria-label="Vista"><button data-m="3d" aria-pressed="true">3D</button><button data-m="plano" aria-pressed="false">Plano</button><button data-m="alzado" aria-pressed="false">Alzados</button></div>
       <div class="seg" id="dormSeg" role="group" aria-label="Dormitorios"><button data-d="" aria-pressed="true">Todos</button><button data-d="2" aria-pressed="false">2 dorm</button><button data-d="3" aria-pressed="false">3 dorm</button></div>
@@ -300,8 +300,8 @@ const st = id => {
   return 'disponible';
 };
 const isFree = u => st(u.id)==='disponible';
-const dormColor = d => +d===2 ? '#0066FF' : '#059669';
-const dormColorHex = d => +d===2 ? 0x0066FF : 0x059669;
+const dormColor = d => +d===2 ? '#F97316' : '#0066FF';
+const dormColorHex = d => +d===2 ? 0xF97316 : 0x0066FF;
 const dormSoftVar = d => +d===2 ? 'var(--d2-soft)' : 'var(--d3-soft)';
 const dormVar = d => +d===2 ? 'var(--d2)' : 'var(--d3)';
 const priceOf = u => (EST[u.id] && EST[u.id].precio) ? EST[u.id].precio : u.list;
