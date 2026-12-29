@@ -230,6 +230,7 @@ section.block h3{font-family:var(--display);font-stretch:112%;font-size:15px;fon
   .phead .ps{font-size:9pt;color:#56605F;margin-top:1px}
   .phead .pl{text-align:right;font-family:var(--display);font-weight:700;font-size:13pt}
   .pfoot{display:flex!important;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid #DADDD8;padding-top:2mm;font-size:8pt;color:#56605F}
+  .pfoot[hidden]{display:none!important}
   .pfoot .pleg{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
   .pfoot .pleg i{display:inline-block;width:8px;height:8px;border-radius:1.5px;margin-right:4px;vertical-align:-1px}
 }
@@ -848,13 +849,11 @@ function syncPrintMeta(){
   if(wm) wm.textContent = isGeneric ? 'Planta 1ª a Planta 5ª' : (wm.dataset.screen || title);
   if($('printLeg')){
     $('printLeg').innerHTML = isGeneric
-      ? `<span><i style="background:#FDBA74"></i>2 dorm</span><span><i style="background:#7FB2FF"></i>3 dorm</span><span><i style="background:#F1F2EF;border:1px solid #DADDD8"></i>No disponible / reservada</span><span><i style="background:#FBE7C9;border:1px solid #E8962E"></i>Seleccionada</span>`
-      : `<span>Plano de proyecto · formato DIN A3</span>`;
+      ? `<span><i style="background:#FDBA74"></i>2 dorm</span><span><i style="background:#7FB2FF"></i>3 dorm</span>`
+      : '';
   }
-  if($('printMeta')){
-    const d = new Date();
-    $('printMeta').textContent = `A3 ${landscape?'horizontal':'vertical'} · ${d.toLocaleDateString('es-ES')}`;
-  }
+  if($('printMeta')) $('printMeta').textContent = '';
+  if($('printFoot')) $('printFoot').hidden = !isGeneric;
   return title;
 }
 function restoreScreenWm(){
