@@ -841,11 +841,13 @@ function syncPrintMeta(){
     ss:'PLANTA SEMISÓTANO (+0,48 m) · GARAJE',
     st:'PLANTA SÓTANO (-2,42 m) · GARAJE Y TRASTEROS'
   };
-  const f = level || 1;
-  const title = labels[level] || `PLANTA ${FNAME[f].toUpperCase()}`;
-  if($('printTitle')) $('printTitle').textContent = `${title} · A3`;
+  const isGeneric = typeof level === 'number';
+  const title = isGeneric ? 'Planta 1ª a Planta 5ª' : (labels[level] || 'PLANTA');
+  if($('printTitle')) $('printTitle').textContent = title;
+  const wm = $('flatWm');
+  if(wm) wm.textContent = isGeneric ? 'Planta 1ª a Planta 5ª' : (wm.dataset.screen || title);
   if($('printLeg')){
-    $('printLeg').innerHTML = (typeof level === 'number')
+    $('printLeg').innerHTML = isGeneric
       ? `<span><i style="background:#FDBA74"></i>2 dorm</span><span><i style="background:#7FB2FF"></i>3 dorm</span><span><i style="background:#F1F2EF;border:1px solid #DADDD8"></i>No disponible / reservada</span><span><i style="background:#FBE7C9;border:1px solid #E8962E"></i>Seleccionada</span>`
       : `<span>Plano de proyecto · formato DIN A3</span>`;
   }
@@ -855,15 +857,20 @@ function syncPrintMeta(){
   }
   return title;
 }
+function restoreScreenWm(){
+  const wm = $('flatWm');
+  if(wm && wm.dataset.screen) wm.textContent = wm.dataset.screen;
+}
 function printFlatA3(){
   if(mode!=='plano') return;
   const title = syncPrintMeta();
   const prevTitle = document.title;
   document.title = `Lubens Arroyo - ${title} (A3)`;
   window.print();
-  setTimeout(()=>{ document.title = prevTitle; }, 400);
+  setTimeout(()=>{ document.title = prevTitle; restoreScreenWm(); }, 400);
 }
 window.addEventListener('beforeprint', syncPrintMeta);
+window.addEventListener('afterprint', restoreScreenWm);
 $('fzoom')?.addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
   const act = b.dataset.z;
@@ -982,7 +989,7 @@ function renderFlatPlan(){
     s += portalBadges() + compassAt(2000, 2900);
   }
   const tx = (level==='ss'||level==='st') ? -450 : 2600;
-  s += `<text x="${tx}" y="4300" text-anchor="middle" font-family="Archivo,sans-serif" font-size="${(level==='ss'||level==='st')?320:220}" font-weight="700" fill="var(--ink-3)" opacity=".5" pointer-events="none">${title}</text>`;
+  s += `<text id="flatWm" data-screen="${title}" x="${tx}" y="4300" text-anchor="middle" font-family="Archivo,sans-serif" font-size="${(level==='ss'||level==='st')?320:220}" font-weight="700" fill="var(--ink-3)" opacity=".5" pointer-events="none">${title}</text>`;
   svg.setAttribute('viewBox', vb); svg.setAttribute('preserveAspectRatio','xMidYMid meet'); svg.innerHTML=s;
 }
 function renderFlatElev(){
