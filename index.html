@@ -20,10 +20,14 @@ button{font:inherit;color:inherit}
 #gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .flatview{position:absolute;inset:0;padding:128px 76px 22px 16px;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1fr);place-items:center;overflow:hidden;touch-action:none}
 .flatview svg{width:100%;height:100%;max-width:100%;max-height:100%;display:block;transform-origin:center center;transition:transform .08s ease-out}
-.fzoom{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;align-items:center;background:rgba(17,24,26,.82);border-radius:10px;padding:3px;gap:2px;z-index:4}
+.fzoom{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:calc(14px + env(safe-area-inset-bottom,0px));max-width:calc(100% - 28px);display:flex;align-items:center;flex-wrap:wrap;background:rgba(17,24,26,.82);border-radius:10px;padding:3px;gap:2px;z-index:4}
 .fzoom button{border:0;background:transparent;color:#E8EEF0;min-width:30px;height:28px;padding:0 8px;border-radius:7px;font:600 12px var(--mono);cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .fzoom button:hover{background:rgba(255,255,255,.16)}
 .fzoom .fsep{width:1px;height:16px;background:rgba(255,255,255,.22);margin:0 3px}
+.fori{display:inline-flex;background:rgba(255,255,255,.08);border-radius:7px;padding:2px;gap:2px}
+.fori button{height:24px;padding:0 8px;font:500 11px var(--body);border-radius:5px;color:#DDE4E4}
+.fori button[aria-pressed="true"]{background:#fff;color:#14191B;font-weight:600}
+.fori button[aria-pressed="true"]:hover{background:#fff}
 .phead,.pfoot{display:none}
 .scrim{position:absolute;left:0;right:0;top:0;height:170px;background:linear-gradient(rgba(8,14,18,.46),rgba(8,14,18,.18) 55%,rgba(8,14,18,0));pointer-events:none}
 .stage.flat .scrim{opacity:.0}
@@ -240,7 +244,7 @@ section.block h3{font-family:var(--display);font-stretch:112%;font-size:15px;fon
 <div class="app">
   <div class="stage" id="stage">
     <canvas id="gl" aria-label="Maqueta 3D del edificio"></canvas>
-    <div class="flatview" id="flat" hidden><div class="phead" id="printHead"><div><div class="pt">LUBENS · PORTALES 9 A 16</div><div class="ps">Arroyo de la Encomienda · Valladolid</div></div><div class="pl" id="printTitle"></div></div><svg id="flatSvg" role="img" aria-label="Plano"></svg><div class="pfoot" id="printFoot"><div class="pleg" id="printLeg"></div><div id="printMeta"></div></div><div class="fzoom" id="fzoom" aria-label="Zoom del plano"><button type="button" data-z="out" title="Alejar">−</button><button type="button" data-z="reset" title="Ajustar">100%</button><button type="button" data-z="in" title="Acercar">+</button><span class="fsep" aria-hidden="true"></span><button type="button" data-z="print" title="Imprimir plano actual en PDF tamaño A3"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6V2.5h8V6M4 12H2.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H12"/><rect x="4" y="10" width="8" height="4.5"/></svg>PDF A3</button></div></div>
+    <div class="flatview" id="flat" hidden><div class="phead" id="printHead"><div><div class="pt">LUBENS · PORTALES 9 A 16</div><div class="ps">Arroyo de la Encomienda · Valladolid</div></div><div class="pl" id="printTitle"></div></div><svg id="flatSvg" role="img" aria-label="Plano"></svg><div class="pfoot" id="printFoot"><div class="pleg" id="printLeg"></div><div id="printMeta"></div></div><div class="fzoom" id="fzoom" aria-label="Zoom del plano"><button type="button" data-z="out" title="Alejar">−</button><button type="button" data-z="reset" title="Ajustar">100%</button><button type="button" data-z="in" title="Acercar">+</button><span class="fsep" aria-hidden="true"></span><div class="fori" id="printOri" role="group" aria-label="Orientación de impresión A3"><button type="button" data-o="portrait" aria-pressed="true" title="Imprimir en A3 vertical">Vertical</button><button type="button" data-o="landscape" aria-pressed="false" title="Imprimir en A3 horizontal">Horizontal</button></div><button type="button" data-z="print" title="Imprimir plano actual en PDF tamaño A3"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 6V2.5h8V6M4 12H2.5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H12"/><rect x="4" y="10" width="8" height="4.5"/></svg>PDF A3</button></div></div>
     <div class="scrim"></div>
     <div class="brand"><h1>LUBENS</h1><div class="sub">Portales 9 a 16</div><p id="brandSub">A la venta: portales 9 a 12 · 70 viviendas disponibles · Valladolid</p></div>
     <button class="tally" id="tally" title="Ver solo las libres"><span class="dot"></span><b id="tallyN">140</b><span>libres de 140</span></button>
@@ -811,6 +815,7 @@ function renderLevels(){
   if(mode==='plano' && level===0) level = 1;
   if(mode==='3d' && typeof level==='string') level = 0;
   levelsEl.innerHTML = opts.map(f=>`<button data-f="${f}" aria-pressed="${String(f)===String(level)}">${mode==='plano'?PLAN_LABEL[f]:(f===0?'Todo':FNAME[f])}</button>`).join('');
+  if(typeof syncPrintOriUi==='function') syncPrintOriUi();
 }
 levelsEl.addEventListener('click', e=>{ const b=e.target.closest('button'); if(!b) return; const raw=b.dataset.f; level=/^-?\d+$/.test(raw)?+raw:raw; renderLevels(); refreshStage(); });
 $('modeSeg').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b) setMode(b.dataset.m); });
@@ -831,11 +836,17 @@ function applyFlatTransform(){
   if(rst) rst.textContent = Math.round(flatZoom * 100) + '%';
 }
 function resetFlatTransform(){ flatZoom = 1; flatPanX = 0; flatPanY = 0; applyFlatTransform(); }
+let printOriPref = null;
+function currentPrintOri(){ return printOriPref || ((level==='pb' || level==='ss' || level==='st') ? 'landscape' : 'portrait'); }
+function syncPrintOriUi(){
+  const ori = currentPrintOri();
+  $('printOri')?.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.o===ori)));
+}
 function syncPrintMeta(){
   if(mode!=='plano') return;
-  const landscape = level==='pb' || level==='ss' || level==='st';
+  const ori = currentPrintOri();
   const ps = $('printPageStyle');
-  if(ps) ps.textContent = `@page{size:A3 ${landscape?'landscape':'portrait'};margin:8mm}`;
+  if(ps) ps.textContent = `@page{size:A3 ${ori};margin:8mm}`;
   const labels = {
     pb:'PLANTA BAJA · VIVIENDAS Y PATIO',
     bc:'PLANTA BAJO CUBIERTA · TRASTEROS',
@@ -870,8 +881,10 @@ function printFlatA3(){
 }
 window.addEventListener('beforeprint', syncPrintMeta);
 window.addEventListener('afterprint', restoreScreenWm);
+syncPrintOriUi();
 $('fzoom')?.addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
+  if(b.dataset.o){ printOriPref = b.dataset.o; syncPrintOriUi(); return; }
   const act = b.dataset.z;
   if(act === 'print'){ printFlatA3(); return; }
   if(act === 'reset'){ resetFlatTransform(); return; }
